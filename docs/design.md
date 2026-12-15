@@ -8,10 +8,10 @@ Status: **draft for your approval**, 2026-12-16. Based on the research in `repor
 
 ## The short version (read this part)
 
-- You run one command, `hq`, and get a **mission-control screen in the terminal**. There's no web page.
+- You run one command, `hq`, and get a **neon cyberpunk control screen in the terminal**. There's no web page.
 - On it you see your **company**: a cast of Marvel characters, each with a job (boss, engineers,
   reviewer, QA, researcher, librarian...), each with a live status light, **their own personality**, and a
-  **sci-fi personnel dossier** you can open to see their record, stats and current mission.
+  **cyberpunk ident file** (profile page) you can open to see their stats, skills and current job.
 - You tell **Nick Fury** what you want. He turns it into **tickets** on a board.
 - A small piece of **plain code called J.A.R.V.I.S.** (a nod to your old project) hands each ticket to the right
   agent, one at a time on Pro.
@@ -226,91 +226,103 @@ can read it yourself.
 
 ## 7. The screens
 
-Style: **mission control**. Amber `#FFB000` and cyan `#00D7FF` on near-black `#0A0E14`, double-line frames
-on headers, live gauges and sparklines, and a status light by every agent:
-`●` working · `◐` reviewing · `◌` waiting for you · `○` idle · `✗` failed · `⏸` paused.
+Style: **cyberpunk**. Neon magenta `#FF2E97` and electric cyan `#00F0FF` on deep violet-black `#0B0420`,
+acid lime `#C6FF00` for success, dim purple `#3A1F5D` for frames. The look comes from:
+- **Glitch effects:** text "decrypts" from random characters (`▓▒░#@%`) into the real words, and a quick colour-split
+  flicker plays when something important happens.
+- **Frames:** heavy, angled frames (`▛▀▜`, `◢◤`) with `▓▒░` fades on headers, and a faint scanline texture on idle panes.
+- **Status lights next to every agent:**
+  `◉` jacked in (working) · `◐` reviewing · `◌` waiting for you · `○` offline (idle) · `✗` flatlined (failed) ·
+  `⏸` frozen (paused).
 
-### Bridge (home screen)
+Animations can be turned down or off (`:set fx low`) for slow terminals or if you just want it calm.
+
+### The Grid (home screen)
 ```
-╔═ V A N G U A R D ══════════════════════ ◆ project: hautesync-fitting ═════ 14:32 ═╗
-║ PRO WINDOW ▕██████████▒▒▒▒▒▒▒▒▒▏ 52%  resets 16:00   AGENTS ▕1/1▏   ⚠ APPROVALS 2 ║
-╟───────────────────────┬───────────────────────────────────────┬──────────────────╢
-║ ◆ CREW                │ ◆ SHURI · #13 build login page        │ ◆ BOARD          ║
-║ ● Shuri      #13 eng  │ ▸ reading app/auth.py                 │ ready      4     ║
-║ ◌ Fury       plan ok? │ ▸ editing app/login.py                │ running    1     ║
-║ ○ Vision     idle     │ ▸ $ pytest tests/test_login.py        │ review     1     ║
-║ ○ Cap        idle     │   6 passed in 1.2s                    │ blocked    0     ║
-║ ○ Stark      idle     │ ▸ writing report…                     │ done      27     ║
-║ ⏸ Banner     paused   │                                       │──────────────────║
-║ ○ Wong       idle     │                                       │ ◆ TODAY          ║
-║ …13 more              │                                       │ runs  11 ▂▃▅▇▅▃▂ ║
-║                       │                                       │ tickets done  6  ║
-╟───────────────────────┴───────────────────────────────────────┴──────────────────╢
-║ 14:31 Cap ✓ #12 test written, fails as expected  ·  14:29 Fury → 5 tickets       ║
-╚═ n new request  a approvals  b board  c chat  / filter  : jump  ? help  p PAUSE ═╝
+▛▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▜
+▌ ▓▒░ V A N G U A R D ░▒▓    //grid      node: hautesync-fitting      ⌁ 14:32:07   ▐
+▌ PRO WINDOW ◢████████████░░░░░░░░◤ 52%  reset 16:00   LINKS 1/1   ⚠ APPROVALS 2  ▐
+▌━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━▐
+▌ //CREW                ┃ //LIVE ▸ SHURI · job #13 login page   ┃ //BOARD          ▐
+▌ ◉ Shuri     #13  eng  ┃ ⟩ read   app/auth.py                  ┃ ready      4     ▐
+▌ ◌ Fury      plan ok?  ┃ ⟩ edit   app/login.py                 ┃ live       1     ▐
+▌ ○ Vision    offline   ┃ ⟩ exec   pytest tests/test_login.py   ┃ review     1     ▐
+▌ ○ Cap       offline   ┃   ✓ 6 passed · 1.2s                   ┃ blocked    0     ▐
+▌ ○ Stark     offline   ┃ ⟩ writing report ▒▓█▓▒                ┃ done      27     ▐
+▌ ⏸ Banner    frozen    ┃                                       ┣━━━━━━━━━━━━━━━━━━▐
+▌ ○ Wong      offline   ┃                                       ┃ //TODAY          ▐
+▌ ⋯ 13 more             ┃                                       ┃ runs 11 ▂▃▅▇▅▃▂  ▐
+▌                       ┃                                       ┃ jobs done  6     ▐
+▌━━━━━━━━━━━━━━━━━━━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┻━━━━━━━━━━━━━━━━━━▐
+▌ ⌁ 14:31 Cap ✓ #12 test written, fails as expected ⌁ 14:29 Fury ⟶ 5 jobs queued ▐
+▙▄ n new  a approvals  b board  c comms  / filter  : jump  ? help  p FREEZE ALL ▄▄▟
 ```
+The bottom line scrolls like a ticker, and new events glitch in from the right.
 
 ### Other screens (jump with `:` or a single key)
 | Screen | Key | What's on it |
 |---|---|---|
-| **Board** | `b` | Kanban: backlog → ready → running → review → done, plus blocked. Enter opens a ticket with its brief, report, checks and diff |
+| **Board** | `b` | Kanban: backlog → ready → live → review → done, plus blocked. Enter opens a job with its brief, report, checks and diff |
 | **Comms** | `c` | Channels and DMs. Type `@shuri …` to talk to one agent |
 | **Approvals** | `a` | Each item shows what, why, who asked and the exact command or diff. `y` approve, `n` reject, `e` reply with changes |
-| **Crew** | `r` | Org chart as a tree with live lights. Enter shows that agent's role file, history and usage |
-| **Ledger** | `l` | Usage by agent, model, ticket and day, with sparklines, the Pro window history and the most expensive tickets |
+| **Crew** | `r` | Org chart as a glowing tree with live lights. Enter opens that agent's ident file |
+| **Ledger** | `l` | Usage by agent, model, job and day, with sparklines, the Pro window history and the most expensive jobs |
 | **Library** | `m` | Browse and search Wong's memory. You can edit or delete any note |
-| **Logs** | `g` | One merged, colour-coded timeline of everything every agent and J.A.R.V.I.S. did |
+| **Logs** | `g` | One merged, colour-coded stream of everything every agent and J.A.R.V.I.S. did, like a hacker's console |
 
-### Personnel dossiers
+### Ident files (agent profiles)
 
-Select any agent (on the Bridge or the Crew screen) and press Enter. Their **classified personnel file** opens
-with a short boot animation: the screen types out `ACCESSING VANGUARD PERSONNEL FILE… CLEARANCE VERIFIED`, and
-then the file fills in, block by block.
+Select any agent (on the Grid or the Crew screen) and press Enter. The screen glitches, a scanline sweeps down,
+and you see `⌁ LINK ESTABLISHED ⌁ DECRYPTING IDENT…`. Then their **ident file** decrypts into place,
+block by block, each field scrambling for a moment before it settles.
 
 ```
-╔═◆ VANGUARD PERSONNEL FILE ════════════════════════════════════ CLEARANCE ▰▰▰▰▰▰▰▱▱▱ 7 ═╗
-║                                                                                     ║
-║      ▲         SHURI                                         STATUS  ● ON MISSION    ║
-║     ▲ ▲        Codename: ENGINEER                            Mission #13             ║
-║    ▲▲▲▲▲       Division: Engineering · reports to Fury       "build login page"      ║
-║                Model: Sonnet · Joined: 2026-12-20            turn 14/40 ▕███████▒▒▏  ║
-║                                                                                     ║
-║  "It works. Now let's make it not ancient."                                         ║
-╟─◆ SERVICE RECORD ──────────────────────────┬─◆ SPECIALTIES ──────────────────────────╢
-║  Missions        42                        │  ▸ Python back-end      ████████▒▒       ║
-║  Success rate    90%  ▕█████████▒▏         │  ▸ Tests & refactors    ███████▒▒▒       ║
-║  First-try pass  71%                       │  ▸ APIs                 ██████▒▒▒▒       ║
-║  Avg mission     18 turns · 6 min          │  (learned from her finished tickets)     ║
-║  Usage share     31% of company            │                                          ║
-║  Last 10         ✓ ✓ ✓ ✗ ✓ ✓ ✓ ✓ ✓ ✓        │                                          ║
-║  Activity (14d)  ▁▂▅▃▇▆▂▁▃▅▇█▅▃             │                                          ║
-╟─◆ COMMENDATIONS ───────────────────────────┼─◆ WORKS BEST WITH ──────────────────────╢
-║  ★ First Merge     ★ Ten Clean Reviews     │  ◆ Vision     38 reviews, 92% accepted   ║
-║  ★ Bug Squasher    ☆ Zero-Defect Week      │  ★ Cap        test-first on 30 tickets   ║
-╟─◆ LESSONS LEARNED (from Wong's library) ───┴──────────────────────────────────────────╢
-║  ▸ Run `make lint` before reporting. Vision rejected 3 tickets for it.               ║
-║  ▸ This repo's tests need the `fitcore` environment.                                 ║
-╟─◆ RECENT MISSIONS ────────────────────────────────────────────────────────────────────╢
-║  ✓ #11 add size chart parser     merged    12 turns   reviewed by Vision             ║
-║  ✗ #09 drape cache               returned  reason: test timeout → Doctor Strange     ║
-║  ✓ #07 API token check           merged    21 turns   reviewed by Vision + Hawkeye   ║
-╚═ Enter open mission  m message Shuri  h history  e edit role file  Esc close ═════════╝
+▛▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▜
+▌ ▓▒░ IDENT // 0x5H-URI ░▒▓                                     ACCESS TIER ◢▰▰▰▰▰▰▰▱▱▱◤ 7  ▐
+▌                                                                                          ▐
+▌      ▲        S H U R I                                     ◉ JACKED IN                  ▐
+▌     ▲ ▲       handle   ENGINEER                             job #13 · "build login page" ▐
+▌    ▲▲▲▲▲      crew     Engineering ⟶ reports to Fury         turn 14/40 ◢███████░░◤      ▐
+▌               core     Sonnet · online since 2026-12-20                                  ▐
+▌                                                                                          ▐
+▌   » It works. Now let's make it not ancient. «                                           ▐
+▌━━ //STATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━ //SKILL TREE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
+▌  jobs run       42                          ┃  Python back-end      ▰▰▰▰▰▰▰▰▱▱  LV 8       ▐
+▌  success        90%  ◢█████████░◤           ┃  tests & refactors    ▰▰▰▰▰▰▰▱▱▱  LV 7       ▐
+▌  first-try      71%                         ┃  APIs                 ▰▰▰▰▰▰▱▱▱▱  LV 6       ▐
+▌  avg job        18 turns · 6 min            ┃  (levels up from her finished jobs)         ▐
+▌  usage share    31% of crew                 ┃                                             ▐
+▌  last 10        ✓ ✓ ✓ ✗ ✓ ✓ ✓ ✓ ✓ ✓          ┃                                             ▐
+▌  signal (14d)   ▁▂▅▃▇▆▂▁▃▅▇█▅▃               ┃                                             ▐
+▌━━ //ACHIEVEMENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━╋━━ //LINKED WITH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
+▌  ◆ First Merge     ◆ Ten Clean Reviews      ┃  ◆ Vision   38 reviews · 92% accepted       ▐
+▌  ◆ Bug Squasher    ◇ Zero-Defect Week ▒LOCK ┃  ★ Cap      test-first on 30 jobs           ▐
+▌━━ //MEMORY SHARDS (from Wong's library) ━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
+▌  ⟩ Run `make lint` before reporting. Vision rejected 3 jobs for it.                      ▐
+▌  ⟩ This repo's tests need the `fitcore` environment.                                     ▐
+▌━━ //JOB LOG ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
+▌  ✓ #11 size chart parser    merged     12 turns   reviewed by Vision                     ▐
+▌  ✗ #09 drape cache          returned   test timeout ⟶ handed to Doctor Strange            ▐
+▌  ✓ #07 API token check      merged     21 turns   reviewed by Vision + Hawkeye           ▐
+▙▄ ⏎ open job   m message Shuri   h full history   e edit role file   esc disconnect ▄▄▄▄▄▟
 ```
 
 **Everything on the file is real data** from the database. Nothing is made up for show:
-- **Service record:** missions run, success rate, first-try pass rate, average run length, share of usage,
-  last 10 results, a 14-day activity sparkline.
-- **Specialties:** worked out from the kind of tickets they've finished, so they grow as the agent works.
-- **Commendations:** badges earned automatically, like *First Merge*, *Ten Clean Reviews*, *Bug Squasher* (fixed
-  a ticket that failed for someone else) or *Zero-Defect Week*. Locked ones show as ☆.
-- **Works best with:** which agents they hand off to most, and how that usually goes.
-- **Lessons learned:** that agent's notes from Wong's library, so you can see what they've learned.
-- **Live mission panel:** while they're working, the top right shows the ticket and a live turn meter.
-- **Clearance level:** what the agent is allowed to do. Read-only roles (Vision, Black Widow) are lower,
-  engineers higher, and nobody has the level to push without you.
+- **Stats:** jobs run, success rate, first-try pass rate, average job length, share of usage, last 10 results,
+  and a 14-day activity "signal".
+- **Skill tree:** skills levelled up from the kinds of jobs they've finished, so they grow as the agent works.
+- **Achievements:** unlocked automatically, like *First Merge*, *Ten Clean Reviews*, *Bug Squasher* (fixed a
+  job that failed for someone else) or *Zero-Defect Week*. Locked ones show glitched out.
+- **Linked with:** which agents they hand off to most, and how that usually goes.
+- **Memory shards:** that agent's notes from Wong's library, so you can see what they've learned.
+- **Live panel:** while they're jacked in, the top right shows the job and a live turn meter.
+- **Access tier:** what the agent is allowed to do. Read-only roles (Vision, Black Widow) are lower, engineers
+  higher, and nobody has the tier to push without you.
+- **Ident code:** each agent gets a hex-style ID (`0x5H-URI`, `0xF-URY`…) as flavour.
 
-The three code characters (J.A.R.V.I.S., Heimdall, Karen) get **system files** instead: uptime, tickets dispatched,
-loops stopped, pauses triggered, and usage saved.
+The three code characters (J.A.R.V.I.S., Heimdall, Karen) get **daemon files** instead: uptime, jobs dispatched,
+loops killed, freezes triggered, and usage saved, drawn in a more "machine" look (pure green-on-black text,
+no portrait).
 
 ### Keys (borrowed from k9s and lazygit)
 `?` help · `:` jump anywhere · `/` filter · `Ctrl+P` command palette ("run Vision on #14", "pause Banner") ·
@@ -366,8 +378,8 @@ Each step ends with a check that must pass before the next one starts.
 |---|---|---|
 | **0. Proof** (½ day) | Confirm the Agent SDK runs on your Pro login. Measure the real starting size of a fresh run. Find how to read the 5-hour usage. Run one agent with a turn limit | One agent finishes a tiny ticket; numbers written down |
 | **1. Engine** | Database, ticket board, J.A.R.V.I.S., brief builder, report format, worktrees, `hq ask` / `hq status` | Shuri takes a real ticket to a merged, tested change with no TUI |
-| **2. Bridge** | The Textual app: Bridge, Board, live run view, the mission-control theme | You can watch step 1 happen live |
-| **3. The whole cast** | All 17 role files with personalities, the review flow (Cap → Shuri → Vision → Hawkeye), merge queue, approvals screen, Crew screen and **personnel dossiers** | "Add a feature" goes from request to merged with reviews, without you touching code; every agent's dossier shows real stats |
+| **2. The Grid** | The Textual app: Grid, Board, live run view, the cyberpunk theme and glitch effects | You can watch step 1 happen live |
+| **3. The whole cast** | All 17 role files with personalities, the review flow (Cap → Shuri → Vision → Hawkeye), merge queue, approvals screen, Crew screen and **ident files** | "Add a feature" goes from request to merged with reviews, without you touching code; every agent's ident file shows real stats |
 | **4. Memory + chat** | Wong, the library screen, channels and DMs, notes, the loop breaker | A fact learned in one ticket is used correctly in a later one |
 | **5. Usage + watchdog** | Karen's meter and auto-pause, Heimdall, Ledger screen, notifications | A forced loop gets stopped; the company pauses at 80% and resumes on its own |
 | **6. Polish** | Animations, help screens, `hq` installer, README, snapshot tests for every screen, the 20-task eval | Fresh install on a clean Mac works from the README alone |
