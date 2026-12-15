@@ -9,7 +9,8 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - Step 0: **done** (SDK works on Pro; lean prompts 3–5x smaller; usage read from `RateLimitEvent.raw["unifiedWindows"]`).
 - Step 1 (engine): **done** 2026-12-16 (see docs/step1-results.md).
 - Step 2 (TUI): **done** 2026-12-16: Grid, Board, ident files, decrypt effect, freeze key; 21 tests pass.
-- Step 3 (the whole cast: Rook planning via `hq ask`, Bastion test-first flow, Wraith security review routing, approvals screen + approve/reject commands, Crew screen): **next**.
+- Step 3: **done** 2026-12-16: `hq ask` → Rook plans tickets (test-first), security diffs also go to Wraith, every reviewer must ACCEPT, approvals (`hq approve/reject`, `--allow` exact commands), Approvals + Crew screens, `hq help` cheat sheet. `hq` installed globally via `uv tool install --editable`. 29 tests.
+- Step 4 (memory + chat: Codex librarian, Library screen, channels/DMs, Echo front desk, loop breaker): **next**.
 
 ## Step 1 checklist (done = Nova takes a real ticket to a tested, merged change, no TUI)
 - [x] package skeleton `vanguard/`, `hq` CLI entry point
@@ -25,7 +26,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - [x] end-to-end check on a sandbox repo
 
 ## Next action
-Start Step 3 (design §9): `hq ask "..."` → Rook (director) run that returns tickets as structured output → board. Approvals: `hq approve/reject <id>` + TUI screen (a). Route security-relevant diffs to Wraith in addition to Prism. Then Crew screen (r).
+Step 4 (design §4–5): Codex consolidates memory/proposals.jsonl into memory/INDEX.md + topics/ + roles/<agent>.md (supersede, provenance); Library screen (m); chat table → Comms screen (c) with @mentions waking a short agent run (Echo by default); loop breaker. Not yet tried for real: `hq ask` with the real Rook (plan run).
 
 ## Notes / gotchas
 - Code: `vanguard/` (board, db, roster.toml, brief, guard, runner, gauge, switchboard, worktree, cli). Tests: `uv run pytest -q` (18 pass, fake runner, no tokens).

@@ -2,13 +2,21 @@
 
 An AI company of Claude agents, with an original cyberpunk cast, that lives entirely in your terminal.
 
+Install once (puts `hq` on your PATH, like npm or git; edits to the code apply straight away):
+
 ```
-uv sync
-uv run hq init
-uv run hq project add ~/my-repo --check "python3 -m pytest -q"
-uv run hq ticket add "Fix the discount bug" --goal "..." --done-when "tests pass"
-uv run hq engine            # Switchboard: runs agents on the board (Ctrl-C to stop)
-uv run hq                   # the terminal UI: Grid (home), b = Board, Enter = ident file, p = freeze
+uv tool install --editable ~/agent-company
+hq help                     # the cheat sheet
+```
+
+Then:
+
+```
+hq init
+hq project add ~/my-repo --check "python3 -m pytest -q"
+hq ticket add "Fix the discount bug" --goal "..." --done-when "tests pass"
+hq engine            # Switchboard: runs agents on the board (Ctrl-C to stop)
+hq                   # the terminal UI: Grid (home), b = Board, Enter = ident file, p = freeze
 ```
 
 Other commands: `hq status`, `hq roster`, `hq ticket list|show`, `hq approvals`, `hq pause|resume`.

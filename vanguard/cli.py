@@ -164,7 +164,8 @@ def cmd_resume(a) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="hq", description="Vanguard: an AI company in your terminal")
+    p = argparse.ArgumentParser(prog="hq", description="Vanguard: an AI company in your terminal. "
+                                "Run `hq help` for the cheat sheet.")
     p.add_argument("--fx", choices=("on", "low"), default="on", help="glitch effects in the TUI")
     sub = p.add_subparsers(dest="cmd")
 
@@ -202,6 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
     ts.set_defaults(fn=cmd_ticket_show)
 
     sub.add_parser("tui", help="open the terminal UI (same as plain `hq`)").set_defaults(fn=cmd_tui)
+    sub.add_parser("help", help="the cheat sheet").set_defaults(fn=cmd_help)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
     sub.add_parser("approvals", help="what needs you").set_defaults(fn=cmd_approvals)
@@ -225,6 +227,56 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("pause", help="freeze: start no new runs").set_defaults(fn=cmd_pause)
     sub.add_parser("resume").set_defaults(fn=cmd_resume)
     return p
+
+
+CHEATSHEET = [
+    ("START", [
+        ("hq", "open the terminal UI (the Grid)"),
+        ("hq engine", "start Switchboard: agents pick up tickets (Ctrl-C stops it)"),
+        ("hq engine --once", "work until the board is empty, then stop"),
+        ("hq init", "first-time setup (creates ~/.vanguard)"),
+    ]),
+    ("PROJECTS", [
+        ("hq project add <folder> --check \"<test cmd>\"", "give the company a git repo to work on"),
+        ("hq project list", "projects it knows"),
+    ]),
+    ("GIVE IT WORK", [
+        ("hq ask \"<what you want>\"", "Rook plans it into tickets"),
+        ("hq ticket add \"<title>\" --goal ... --done-when ...", "add one ticket yourself"),
+        ("hq ticket list [--all]", "the board"),
+        ("hq ticket show <id>", "a ticket's brief, runs and report"),
+    ]),
+    ("YOUR CALLS", [
+        ("hq approvals", "what needs your OK"),
+        ("hq approve <id> [--note ...] [--allow \"cmd\"]", "say yes (optionally allow one exact command)"),
+        ("hq reject <id> [--note ...]", "say no (with a note, it tries another way)"),
+    ]),
+    ("CONTROL", [
+        ("hq status", "one-screen summary: usage window, board, recent events"),
+        ("hq roster", "meet the crew"),
+        ("hq pause / hq resume", "freeze / unfreeze new runs"),
+    ]),
+    ("IN THE UI", [
+        ("g  b  a  r", "Grid · Board · Approvals · Crew"),
+        ("enter", "open an agent's ident file (esc to close)"),
+        ("y / n", "approve / reject (Approvals screen)"),
+        ("p", "freeze / unfreeze"),
+        ("ctrl+p · q", "command palette · quit"),
+    ]),
+]
+
+
+def cmd_help(a) -> None:
+    M, C, D, R = "\033[1;38;2;255;46;151m", "\033[38;2;0;240;255m", "\033[38;2;157;143;196m", "\033[0m"
+    if not sys.stdout.isatty():
+        M = C = D = R = ""
+    print(f"{M}▓▒░ V A N G U A R D ░▒▓{R}  {D}an AI company in your terminal · one command: hq{R}\n")
+    for section, rows in CHEATSHEET:
+        print(f"{M}◢ {section}{R}")
+        for cmd, what in rows:
+            print(f"  {C}{cmd:<52}{R}{D}{what}{R}")
+        print()
+    print(f"{D}Typical day:  hq engine   (in one terminal)   ·   hq   (in another)   ·   hq ask \"...\"{R}")
 
 
 def cmd_tui(a) -> None:
