@@ -36,6 +36,9 @@ def test_readonly_agents(tmp_path):
     assert not ok("Edit", {"file_path": str(tmp_path / "a.py")}, tmp_path, readonly=True, tools=RO)
     assert ok("Bash", {"command": "git diff main...HEAD | head -50"}, tmp_path, readonly=True, tools=RO)
     assert ok("Bash", {"command": "python -m pytest -q"}, tmp_path, readonly=True, tools=RO)
+    # the exact command Prism tried in the first real end-to-end run
+    assert ok("Bash", {"command": "git status --short && cat test_cart.py | head -30 && python3 -m pytest -q 2>&1 | tail -5"},
+              tmp_path, readonly=True, tools=RO)
     assert not ok("Bash", {"command": "echo hi > a.txt"}, tmp_path, readonly=True, tools=RO)
     assert not ok("Bash", {"command": "python3 fix.py"}, tmp_path, readonly=True, tools=RO)
 

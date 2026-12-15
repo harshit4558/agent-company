@@ -187,6 +187,7 @@ class Switchboard:
     async def _finish_review(self, t: Ticket, agent: Agent, rep: dict) -> None:
         target = board.get_ticket(self.conn, t.review_of)
         project = board.get_project(self.conn, target.project_id)
+        board.update(self.conn, t.id, worktree=None)
         board.set_state(self.conn, t.id, "done", note=f"{agent.name}: {rep['verdict']}")
         if rep["verdict"] == "ACCEPT":
             event(self.conn, "review", agent.id, f"#{target.id} ACCEPTED by {agent.name}", target.id)

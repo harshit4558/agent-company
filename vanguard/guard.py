@@ -38,7 +38,8 @@ BASH_DENY: list[tuple[re.Pattern, str]] = [
 # For read-only agents: Bash may only run commands that start with one of these.
 READONLY_BASH_PREFIXES = (
     "git diff", "git log", "git show", "git status", "git blame", "git grep", "ls", "cat", "head", "tail", "wc",
-    "grep", "rg", "find", "pytest", "python -m pytest", "uv run pytest", "make test", "make check", "npm test",
+    "grep", "rg", "find", "pytest", "python -m pytest", "python3 -m pytest", "uv run pytest",
+    "uv run python -m pytest", "uv run python3 -m pytest", "make test", "make check", "npm test",
     "cargo test", "go test", "sed -n", "awk", "sort", "uniq", "diff", "file", "stat", "tree", "echo",
 )
 
