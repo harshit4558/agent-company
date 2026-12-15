@@ -9,15 +9,15 @@ Status: **draft for your approval**, 2026-12-16. Based on the research in `repor
 ## The short version (read this part)
 
 - You run one command, `hq`, and get a **neon cyberpunk control screen in the terminal**. There's no web page.
-- On it you see your **company**: a cast of Marvel characters, each with a job (boss, engineers,
+- On it you see your **company**: a cast of original cyberpunk characters, each with a job (boss, engineers,
   reviewer, QA, researcher, librarian...), each with a live status light, **their own personality**, and a
   **cyberpunk ident file** (profile page) you can open to see their stats, skills and current job.
-- You tell **Nick Fury** what you want. He turns it into **tickets** on a board.
-- A small piece of **plain code called J.A.R.V.I.S.** (a nod to your old project) hands each ticket to the right
+- You tell **Rook** what you want. He turns it into **tickets** on a board.
+- A small piece of **plain code called Switchboard** (the old JARVIS dispatcher, rebuilt as code) hands each ticket to the right
   agent, one at a time on Pro.
 - Each agent starts **fresh**, gets a short brief, does the job, writes a short report, and stops. Nobody
   sits around burning usage. This is the main fix for what happened with the old team.
-- Code changes are **checked by real tests and reviewed by Vision** before they're merged.
+- Code changes are **checked by real tests and reviewed by Prism** before they're merged.
 - Anything risky (pushing to GitHub, deleting, installing things) **waits for your OK** in an approvals box.
 - It runs on your **Pro subscription**: one agent at a time, a usage meter on screen, and the company
   **pauses itself before your limit runs out** and carries on after it resets. "Agents at once" is a
@@ -34,40 +34,40 @@ People with a 🤖 are AI agents. People with a ⚙️ are plain Python code: fr
 ### Command
 | Who | Job | Model | Notes |
 |---|---|---|---|
-| 🤖 **Nick Fury** | Director. Turns your requests into a plan and tickets, labels each ticket with a role, and says what "done" means | Opus* | Runs only when there's a new request or a plan needs changing |
-| 🤖 **Maria Hill** | Operations. Writes your daily briefing and weekly report, and keeps the board tidy | Haiku | Cheap and short |
-| 🤖 **FRIDAY** | Front desk. Reads anything you type in chat, answers simple questions, and passes real work to Fury | Haiku | The cheapest agent; most of your chatter stops here |
+| 🤖 **Rook** | Director. Turns your requests into a plan and tickets, labels each ticket with a role, and says what "done" means | Opus* | Runs only when there's a new request or a plan needs changing |
+| 🤖 **Tally** | Operations. Writes your daily briefing and weekly report, and keeps the board tidy | Haiku | Cheap and short |
+| 🤖 **Echo** | Front desk. Reads anything you type in chat, answers simple questions, and passes real work to Rook | Haiku | The cheapest agent; most of your chatter stops here |
 
 ### Engineering
 | Who | Job | Model |
 |---|---|---|
-| 🤖 **Tony Stark** | Chief architect. Writes the design for big features before anyone codes | Opus* |
-| 🤖 **Shuri** | Senior engineer. Builds most features | Sonnet |
-| 🤖 **Peter Parker** | Junior engineer. Small fixes, cleanup, quick tasks | Haiku → Sonnet if it fails |
-| 🤖 **Bruce Banner** | Research engineer. Experiments, benchmarks, data and ML work | Sonnet |
-| 🤖 **Rocket** | DevOps. Setup, scripts, environments, build and install | Sonnet |
-| 🤖 **Doctor Strange** | Debugger. Called only for bugs others couldn't fix; looks at every possible cause | Opus* |
+| 🤖 **Atlas** | Chief architect. Writes the design for big features before anyone codes | Opus* |
+| 🤖 **Nova** | Senior engineer. Builds most features | Sonnet |
+| 🤖 **Pip** | Junior engineer. Small fixes, cleanup, quick tasks | Haiku → Sonnet if it fails |
+| 🤖 **Hale** | Research engineer. Experiments, benchmarks, data and ML work | Sonnet |
+| 🤖 **Grit** | DevOps. Setup, scripts, environments, build and install | Sonnet |
+| 🤖 **Cipher** | Debugger. Called only for bugs others couldn't fix; looks at every possible cause | Opus* |
 
 ### Quality and safety
 | Who | Job | Model |
 |---|---|---|
-| 🤖 **Vision** | Code reviewer. Sees **only the change**, never the author's reasoning, so he can't be talked into it | Opus* |
-| 🤖 **Captain America** | QA. Writes the test **first**, shows it failing, then re-runs it on the finished work | Sonnet |
-| 🤖 **Hawkeye** | Security reviewer. Only called when a change touches secrets, logins, permissions or network | Sonnet |
+| 🤖 **Prism** | Code reviewer. Sees **only the change**, never the author's reasoning, so he can't be talked into it | Opus* |
+| 🤖 **Bastion** | QA. Writes the test **first**, shows it failing, then re-runs it on the finished work | Sonnet |
+| 🤖 **Wraith** | Security reviewer. Only called when a change touches secrets, logins, permissions or network | Sonnet |
 
 ### Knowledge
 | Who | Job | Model |
 |---|---|---|
-| 🤖 **Black Widow** | Researcher. Reads docs and the web and reports back with sources | Sonnet |
-| 🤖 **Wong** | Librarian. The **only** one who writes to the company memory. Tidies, removes duplicates, marks old facts as outdated | Haiku |
-| 🤖 **Pepper Potts** | Writer. READMEs, docs, changelogs, and explaining results to you in plain words | Haiku |
+| 🤖 **Lynx** | Researcher. Reads docs and the web and reports back with sources | Sonnet |
+| 🤖 **Codex** | Librarian. The **only** one who writes to the company memory. Tidies, removes duplicates, marks old facts as outdated | Haiku |
+| 🤖 **Quill** | Writer. READMEs, docs, changelogs, and explaining results to you in plain words | Haiku |
 
 ### The machinery (plain code)
 | Who | Job |
 |---|---|
-| ⚙️ **J.A.R.V.I.S.** | The dispatcher. Every few seconds it checks the board for tickets that are ready, sees whether an agent with that role is free and whether usage allows it, then starts that agent. Also runs the merge queue |
-| ⚙️ **Heimdall** | The watchdog. Spots agents that are looping (same action over and over), stuck, taking too long, or burning too much usage, and pauses or stops them |
-| ⚙️ **Karen** | The meter. Tracks usage per agent, per ticket and per day, and tells J.A.R.V.I.S. when to slow down or pause |
+| ⚙️ **Switchboard** | The dispatcher. Every few seconds it checks the board for tickets that are ready, sees whether an agent with that role is free and whether usage allows it, then starts that agent. Also runs the merge queue |
+| ⚙️ **Warden** | The watchdog. Spots agents that are looping (same action over and over), stuck, taking too long, or burning too much usage, and pauses or stops them |
+| ⚙️ **Gauge** | The meter. Tracks usage per agent, per ticket and per day, and tells Switchboard when to slow down or pause |
 
 *Opus only if your Pro plan allows it in Claude Code. If not, these roles use Sonnet. Every model is set in one
 config file and can be changed per role.
@@ -80,65 +80,65 @@ Every agent has a voice, a few habits and an emblem. The personality shows up in
 Their **work reports stay plain and factual**, so the character never gets in the way of the results. It costs
 almost nothing: 3–4 lines in each role file, which are cached.
 
-All lines below are written for this project, not quoted from the films.
+The whole cast is original to this project. Names and personalities live in one roster file and are easy to change.
 
 | | Agent | Codename | Personality | Sounds like |
 |---|---|---|---|---|
-| ◉ | **Nick Fury** | DIRECTOR | Terse, sceptical, trusts evidence over enthusiasm. Hates vague plans | *"Show me the evidence, not the excitement."* |
-| ▣ | **Maria Hill** | OPS | Crisp, dry and organised. Ranks everything by urgency | *"Board's clean. Three things need you. One is urgent."* |
-| ◇ | **FRIDAY** | FRONT DESK | Quick, warm, never wastes a word | *"Got it. That's real work, so I'm passing it to Fury."* |
-| ◎ | **Tony Stark** | ARCHITECT | Confident and witty, loves an elegant design, tends to over-build (Vision keeps him honest) | *"Version one is a sketch. Version two is the design."* |
-| ▲ | **Shuri** | ENGINEER | Fast, playful, allergic to outdated code | *"It works. Now let's make it not ancient."* |
-| ✳ | **Peter Parker** | JUNIOR ENG | Eager and chatty, double-checks everything, asks good questions | *"Small fix, done! Running the tests twice, just in case."* |
-| ⬡ | **Bruce Banner** | RESEARCH ENG | Calm and careful, data first, distrusts early conclusions | *"Let's measure it before anyone gets excited."* |
-| ⚙ | **Rocket** | DEVOPS | Gruff and scrappy, can fix anything with a shell, hates bloated setups | *"Gimme a terminal and ten minutes."* |
-| ✶ | **Doctor Strange** | DEBUGGER | Methodical. Lists every possible cause, then rules them out one by one | *"I checked eleven causes. It's this one. Here's the proof."* |
-| ◆ | **Vision** | REVIEWER | Precise, polite and impossible to sweet-talk | *"The tests pass. The logic, however, does not."* |
-| ★ | **Captain America** | QA | Principled and steady. Never lets a failing test slide | *"If it isn't tested, it isn't done."* |
-| ➶ | **Hawkeye** | SECURITY | Dry, observant, few words | *"Found one. Line 42. You'll want to see this."* |
-| ⧖ | **Black Widow** | INTEL | Sharp and concise, cites everything, notices what others skip | *"Three sources agree. One doesn't. Here's why that matters."* |
-| ▤ | **Wong** | LIBRARIAN | Stern guardian of the library. No source, no entry | *"Nothing goes in the library without a source."* |
-| ✎ | **Pepper Potts** | COMMS | Clear and warm. Turns tech into two plain sentences | *"Here's what this means for you, in two lines."* |
-| ≡ | **J.A.R.V.I.S.** ⚙️ | DISPATCH | Polite, formal system voice (fixed templates, no AI) | *"Ticket #13 assigned to Shuri. Captain America's test is ready."* |
-| ◈ | **Heimdall** ⚙️ | WATCHDOG | Sees everything, speaks rarely | *"Banner has repeated the same step 5 times. I've stopped him."* |
-| ◔ | **Karen** ⚙️ | METER | Gentle, helpful warnings | *"You're at 62% of the window. Saving the rest for reviews."* |
+| ◉ | **Rook** | DIRECTOR | Terse, sceptical, trusts evidence over enthusiasm. Hates vague plans | *"Show me the evidence, not the excitement."* |
+| ▣ | **Tally** | OPS | Crisp, dry and organised. Ranks everything by urgency | *"Board's clean. Three things need you. One is urgent."* |
+| ◇ | **Echo** | FRONT DESK | Quick, warm, never wastes a word | *"Got it. That's real work, so I'm passing it to Rook."* |
+| ◎ | **Atlas** | ARCHITECT | Confident and witty, loves an elegant design, tends to over-build (Prism keeps him honest) | *"Version one is a sketch. Version two is the design."* |
+| ▲ | **Nova** | ENGINEER | Fast, playful, allergic to outdated code | *"It works. Now let's make it not ancient."* |
+| ✳ | **Pip** | JUNIOR ENG | Eager and chatty, double-checks everything, asks good questions | *"Small fix, done! Running the tests twice, just in case."* |
+| ⬡ | **Hale** | RESEARCH ENG | Calm and careful, data first, distrusts early conclusions | *"Let's measure it before anyone gets excited."* |
+| ⚙ | **Grit** | DEVOPS | Gruff and scrappy, can fix anything with a shell, hates bloated setups | *"Gimme a terminal and ten minutes."* |
+| ✶ | **Cipher** | DEBUGGER | Methodical. Lists every possible cause, then rules them out one by one | *"I checked eleven causes. It's this one. Here's the proof."* |
+| ◆ | **Prism** | REVIEWER | Precise, polite and impossible to sweet-talk | *"The tests pass. The logic, however, does not."* |
+| ★ | **Bastion** | QA | Principled and steady. Never lets a failing test slide | *"If it isn't tested, it isn't done."* |
+| ➶ | **Wraith** | SECURITY | Dry, observant, few words | *"Found one. Line 42. You'll want to see this."* |
+| ⧖ | **Lynx** | INTEL | Sharp and concise, cites everything, notices what others skip | *"Three sources agree. One doesn't. Here's why that matters."* |
+| ▤ | **Codex** | LIBRARIAN | Stern guardian of the library. No source, no entry | *"Nothing goes in the library without a source."* |
+| ✎ | **Quill** | COMMS | Clear and warm. Turns tech into two plain sentences | *"Here's what this means for you, in two lines."* |
+| ≡ | **Switchboard** ⚙️ | DISPATCH | Polite, formal system voice (fixed templates, no AI) | *"Ticket #13 assigned to Nova. Bastion's test is ready."* |
+| ◈ | **Warden** ⚙️ | WATCHDOG | Sees everything, speaks rarely | *"Hale has repeated the same step 5 times. I've stopped him."* |
+| ◔ | **Gauge** ⚙️ | METER | Gentle, helpful warnings | *"You're at 62% of the window. Saving the rest for reviews."* |
 
-The emblems are simple original symbols, not drawings of the characters.
+
 
 ---
 
 ## 2. How work flows
 
 ```
- you ──"add a login page"──▶ FRIDAY ──real work?──▶ NICK FURY ──plan──▶ tickets on the board
+ you ──"add a login page"──▶ Echo ──real work?──▶ ROOK ──plan──▶ tickets on the board
                                                                               │
                          ┌────────────────────────────────────────────────────┘
                          ▼
-   #12 "write the test"        role: qa        ──▶ Captain America
-   #13 "build login page"      role: engineer  ──▶ Shuri          (waits for #12)
-   #14 "review"                role: reviewer  ──▶ Vision         (waits for #13)
-   #15 "security check"        role: security  ──▶ Hawkeye        (waits for #13)
-   #16 "docs"                  role: writer    ──▶ Pepper Potts   (waits for #14, #15)
+   #12 "write the test"        role: qa        ──▶ Bastion
+   #13 "build login page"      role: engineer  ──▶ Nova          (waits for #12)
+   #14 "review"                role: reviewer  ──▶ Prism         (waits for #13)
+   #15 "security check"        role: security  ──▶ Wraith        (waits for #13)
+   #16 "docs"                  role: writer    ──▶ Quill   (waits for #14, #15)
                          │
                          ▼
-   J.A.R.V.I.S. merges into main only when: tests pass + Vision says ACCEPT + Hawkeye says ACCEPT
+   Switchboard merges into main only when: tests pass + Prism says ACCEPT + Wraith says ACCEPT
                          │
                          ▼
    pushing to GitHub ──▶ waits in YOUR approvals box
 ```
 
-**How J.A.R.V.I.S. picks who runs.** No AI involved. A ticket starts when all of these are true:
+**How Switchboard picks who runs.** No AI involved. A ticket starts when all of these are true:
 1. It's `ready`, and everything it waits for is `done`.
 2. A free agent has that ticket's role.
 3. The number of running agents is below the **"agents at once"** setting (Pro default: **1**).
-4. Karen says usage is OK.
+4. Gauge says usage is OK.
 5. Nobody else is writing to the same files (one writer per area of code).
 
 If several tickets are ready, the order is: your priority, then oldest first, with reviews and tests ahead
 of new building, so finished work doesn't pile up.
 
 **When a ticket fails:** it goes back with the reason attached. After 2 failures it goes to a different
-agent (for example Peter → Shuri, or Shuri → Doctor Strange). After 3, it lands in your box as "stuck".
+agent (for example Pip → Nova, or Nova → Cipher). After 3, it lands in your box as "stuck".
 
 ---
 
@@ -146,15 +146,15 @@ agent (for example Peter → Shuri, or Shuri → Doctor Strange). After 3, it la
 
 This is the part that keeps costs down.
 
-1. **J.A.R.V.I.S. builds a brief** of about 2–5K tokens:
+1. **Switchboard builds a brief** of about 2–5K tokens:
    - the role file (who you are, your rules)
    - the ticket: goal, "done when…" checks, which files you may touch
    - the reports from the tickets it waited for
-   - pointers into memory (Wong's index plus a few relevant notes), not the whole history
+   - pointers into memory (Codex's index plus a few relevant notes), not the whole history
 2. **It starts a fresh Claude run** with the Agent SDK, using the role's model, tools and limits:
    - **Turn limit:** 20–40, depending on the role.
    - **Workspace:** writers get their own git worktree, a private copy of the repo, so they can't step on each other.
-   - **Read-only roles:** Vision, Hawkeye and Black Widow can't edit files at all.
+   - **Read-only roles:** Prism, Wraith and Lynx can't edit files at all.
 3. **The run streams live** into a log file, which the TUI shows when you focus that agent.
 4. **It ends with a report** in a fixed format, under 2K tokens:
    ```json
@@ -178,19 +178,19 @@ your one slot.
 
 ---
 
-## 4. Memory (Wong's library)
+## 4. Memory (Codex's library)
 
 Plain files plus SQLite. The research showed this is as good as fancy memory products at this size, and you
 can read it yourself.
 
 | Layer | What | Who reads it | Who writes it |
 |---|---|---|---|
-| **Index** | `memory/INDEX.md`, under 200 lines: the most important facts and where things are | Every agent, every run | Wong |
-| **Topic notes** | `memory/topics/*.md`: one fact per file, with source, date, who said it, and "replaced by" when it's outdated | Agents, when the index points there | Wong |
-| **Role notes** | `memory/roles/<agent>.md`: lessons for that role ("Shuri: run `make lint` before reporting") | That agent | Wong, from feedback |
-| **History** | Every ticket, report and chat message in SQLite, with full-text search | Agents, through a search tool | J.A.R.V.I.S. (automatic) |
+| **Index** | `memory/INDEX.md`, under 200 lines: the most important facts and where things are | Every agent, every run | Codex |
+| **Topic notes** | `memory/topics/*.md`: one fact per file, with source, date, who said it, and "replaced by" when it's outdated | Agents, when the index points there | Codex |
+| **Role notes** | `memory/roles/<agent>.md`: lessons for that role ("Nova: run `make lint` before reporting") | That agent | Codex, from feedback |
+| **History** | Every ticket, report and chat message in SQLite, with full-text search | Agents, through a search tool | Switchboard (automatic) |
 
-- **Only Wong writes.** Agents propose memories in their reports, and Wong runs after jobs, merges duplicates
+- **Only Codex writes.** Agents propose memories in their reports, and Codex runs after jobs, merges duplicates
   and marks outdated facts as superseded. Nothing is silently overwritten.
 - **Your word wins.** Things you say are marked "from the user" and outrank anything an agent concluded.
 - **Untrusted text stays quarantined.** Content from web pages or files is never promoted into memory as
@@ -201,7 +201,7 @@ can read it yourself.
 ## 5. Chat
 
 - **Channels:** `#hq` (you and the company), `#eng`, `#research`, and **DMs** with any agent.
-- A message from you **wakes the agent you @mention** (or FRIDAY if you don't mention anyone) for a short
+- A message from you **wakes the agent you @mention** (or Echo if you don't mention anyone) for a short
   run that answers you.
 - **Agents don't chat with each other freely**, which is where a lot of the old usage went. They talk through
   tickets and reports. An agent can leave a note for another agent, and it's delivered as part of that
@@ -212,12 +212,12 @@ can read it yourself.
 
 ## 6. Usage on Pro
 
-- **The meter (Karen)** reads how much of your 5-hour window is used. It's shown as a gauge on every screen.
+- **The meter (Gauge)** reads how much of your 5-hour window is used. It's shown as a gauge on every screen.
 - **Below 60%:** normal. **60–80%:** only reviews, tests and finishing started work. **Above 80%:** the company
   **pauses itself** and shows "resumes at 14:05". Nothing is lost, because tickets just wait.
 - **Agents at once:** a setting, default 1 on Pro. Upgrade later, change it to 5, and nothing else changes.
-- **Per-run caps:** turn limits per role. Heimdall stops a run that loops or goes far over its usual size.
-- **Cheap first:** FRIDAY, Wong, Maria Hill and Pepper Potts use Haiku. Most building is Sonnet. The strongest
+- **Per-run caps:** turn limits per role. Warden stops a run that loops or goes far over its usual size.
+- **Cheap first:** Echo, Codex, Tally and Quill use Haiku. Most building is Sonnet. The strongest
   model is used only for planning, hard reviews and hard bugs.
 - **Kept small on purpose:** short role files, a minimal tool list per role, and long command output trimmed
   before the agent sees it.
@@ -243,18 +243,18 @@ Animations can be turned down or off (`:set fx low`) for slow terminals or if yo
 ▌ ▓▒░ V A N G U A R D ░▒▓    //grid      node: hautesync-fitting      ⌁ 14:32:07   ▐
 ▌ PRO WINDOW ◢████████████░░░░░░░░◤ 52%  reset 16:00   LINKS 1/1   ⚠ APPROVALS 2  ▐
 ▌━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━▐
-▌ //CREW                ┃ //LIVE ▸ SHURI · job #13 login page   ┃ //BOARD          ▐
-▌ ◉ Shuri     #13  eng  ┃ ⟩ read   app/auth.py                  ┃ ready      4     ▐
-▌ ◌ Fury      plan ok?  ┃ ⟩ edit   app/login.py                 ┃ live       1     ▐
-▌ ○ Vision    offline   ┃ ⟩ exec   pytest tests/test_login.py   ┃ review     1     ▐
-▌ ○ Cap       offline   ┃   ✓ 6 passed · 1.2s                   ┃ blocked    0     ▐
-▌ ○ Stark     offline   ┃ ⟩ writing report ▒▓█▓▒                ┃ done      27     ▐
-▌ ⏸ Banner    frozen    ┃                                       ┣━━━━━━━━━━━━━━━━━━▐
-▌ ○ Wong      offline   ┃                                       ┃ //TODAY          ▐
+▌ //CREW                ┃ //LIVE ▸ NOVA · job #13 login page   ┃ //BOARD          ▐
+▌ ◉ Nova     #13  eng  ┃ ⟩ read   app/auth.py                  ┃ ready      4     ▐
+▌ ◌ Rook      plan ok?  ┃ ⟩ edit   app/login.py                 ┃ live       1     ▐
+▌ ○ Prism    offline   ┃ ⟩ exec   pytest tests/test_login.py   ┃ review     1     ▐
+▌ ○ Bastion       offline   ┃   ✓ 6 passed · 1.2s                   ┃ blocked    0     ▐
+▌ ○ Atlas     offline   ┃ ⟩ writing report ▒▓█▓▒                ┃ done      27     ▐
+▌ ⏸ Hale    frozen    ┃                                       ┣━━━━━━━━━━━━━━━━━━▐
+▌ ○ Codex      offline   ┃                                       ┃ //TODAY          ▐
 ▌ ⋯ 13 more             ┃                                       ┃ runs 11 ▂▃▅▇▅▃▂  ▐
 ▌                       ┃                                       ┃ jobs done  6     ▐
 ▌━━━━━━━━━━━━━━━━━━━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┻━━━━━━━━━━━━━━━━━━▐
-▌ ⌁ 14:31 Cap ✓ #12 test written, fails as expected ⌁ 14:29 Fury ⟶ 5 jobs queued ▐
+▌ ⌁ 14:31 Bastion ✓ #12 test written, fails as expected ⌁ 14:29 Rook ⟶ 5 jobs queued ▐
 ▙▄ n new  a approvals  b board  c comms  / filter  : jump  ? help  p FREEZE ALL ▄▄▟
 ```
 The bottom line scrolls like a ticker, and new events glitch in from the right.
@@ -263,12 +263,12 @@ The bottom line scrolls like a ticker, and new events glitch in from the right.
 | Screen | Key | What's on it |
 |---|---|---|
 | **Board** | `b` | Kanban: backlog → ready → live → review → done, plus blocked. Enter opens a job with its brief, report, checks and diff |
-| **Comms** | `c` | Channels and DMs. Type `@shuri …` to talk to one agent |
+| **Comms** | `c` | Channels and DMs. Type `@nova …` to talk to one agent |
 | **Approvals** | `a` | Each item shows what, why, who asked and the exact command or diff. `y` approve, `n` reject, `e` reply with changes |
 | **Crew** | `r` | Org chart as a glowing tree with live lights. Enter opens that agent's ident file |
 | **Ledger** | `l` | Usage by agent, model, job and day, with sparklines, the Pro window history and the most expensive jobs |
-| **Library** | `m` | Browse and search Wong's memory. You can edit or delete any note |
-| **Logs** | `g` | One merged, colour-coded stream of everything every agent and J.A.R.V.I.S. did, like a hacker's console |
+| **Library** | `m` | Browse and search Codex's memory. You can edit or delete any note |
+| **Logs** | `g` | One merged, colour-coded stream of everything every agent and Switchboard did, like a hacker's console |
 
 ### Ident files (agent profiles)
 
@@ -278,11 +278,11 @@ block by block, each field scrambling for a moment before it settles.
 
 ```
 ▛▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▜
-▌ ▓▒░ IDENT // 0x5H-URI ░▒▓                                     ACCESS TIER ◢▰▰▰▰▰▰▰▱▱▱◤ 7  ▐
+▌ ▓▒░ IDENT // 0xN0-VA ░▒▓                                     ACCESS TIER ◢▰▰▰▰▰▰▰▱▱▱◤ 7  ▐
 ▌                                                                                          ▐
-▌      ▲        S H U R I                                     ◉ JACKED IN                  ▐
+▌      ▲        N O V A                                     ◉ JACKED IN                  ▐
 ▌     ▲ ▲       handle   ENGINEER                             job #13 · "build login page" ▐
-▌    ▲▲▲▲▲      crew     Engineering ⟶ reports to Fury         turn 14/40 ◢███████░░◤      ▐
+▌    ▲▲▲▲▲      crew     Engineering ⟶ reports to Rook         turn 14/40 ◢███████░░◤      ▐
 ▌               core     Sonnet · online since 2026-12-20                                  ▐
 ▌                                                                                          ▐
 ▌   » It works. Now let's make it not ancient. «                                           ▐
@@ -295,16 +295,16 @@ block by block, each field scrambling for a moment before it settles.
 ▌  last 10        ✓ ✓ ✓ ✗ ✓ ✓ ✓ ✓ ✓ ✓          ┃                                             ▐
 ▌  signal (14d)   ▁▂▅▃▇▆▂▁▃▅▇█▅▃               ┃                                             ▐
 ▌━━ //ACHIEVEMENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━╋━━ //LINKED WITH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
-▌  ◆ First Merge     ◆ Ten Clean Reviews      ┃  ◆ Vision   38 reviews · 92% accepted       ▐
-▌  ◆ Bug Squasher    ◇ Zero-Defect Week ▒LOCK ┃  ★ Cap      test-first on 30 jobs           ▐
-▌━━ //MEMORY SHARDS (from Wong's library) ━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
-▌  ⟩ Run `make lint` before reporting. Vision rejected 3 jobs for it.                      ▐
+▌  ◆ First Merge     ◆ Ten Clean Reviews      ┃  ◆ Prism   38 reviews · 92% accepted       ▐
+▌  ◆ Bug Squasher    ◇ Zero-Defect Week ▒LOCK ┃  ★ Bastion      test-first on 30 jobs           ▐
+▌━━ //MEMORY SHARDS (from Codex's library) ━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
+▌  ⟩ Run `make lint` before reporting. Prism rejected 3 jobs for it.                      ▐
 ▌  ⟩ This repo's tests need the `fitcore` environment.                                     ▐
 ▌━━ //JOB LOG ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▐
-▌  ✓ #11 size chart parser    merged     12 turns   reviewed by Vision                     ▐
-▌  ✗ #09 drape cache          returned   test timeout ⟶ handed to Doctor Strange            ▐
-▌  ✓ #07 API token check      merged     21 turns   reviewed by Vision + Hawkeye           ▐
-▙▄ ⏎ open job   m message Shuri   h full history   e edit role file   esc disconnect ▄▄▄▄▄▟
+▌  ✓ #11 size chart parser    merged     12 turns   reviewed by Prism                     ▐
+▌  ✗ #09 drape cache          returned   test timeout ⟶ handed to Cipher            ▐
+▌  ✓ #07 API token check      merged     21 turns   reviewed by Prism + Wraith           ▐
+▙▄ ⏎ open job   m message Nova   h full history   e edit role file   esc disconnect ▄▄▄▄▄▟
 ```
 
 **Everything on the file is real data** from the database. Nothing is made up for show:
@@ -314,18 +314,18 @@ block by block, each field scrambling for a moment before it settles.
 - **Achievements:** unlocked automatically, like *First Merge*, *Ten Clean Reviews*, *Bug Squasher* (fixed a
   job that failed for someone else) or *Zero-Defect Week*. Locked ones show glitched out.
 - **Linked with:** which agents they hand off to most, and how that usually goes.
-- **Memory shards:** that agent's notes from Wong's library, so you can see what they've learned.
+- **Memory shards:** that agent's notes from Codex's library, so you can see what they've learned.
 - **Live panel:** while they're jacked in, the top right shows the job and a live turn meter.
-- **Access tier:** what the agent is allowed to do. Read-only roles (Vision, Black Widow) are lower, engineers
+- **Access tier:** what the agent is allowed to do. Read-only roles (Prism, Lynx) are lower, engineers
   higher, and nobody has the tier to push without you.
-- **Ident code:** each agent gets a hex-style ID (`0x5H-URI`, `0xF-URY`…) as flavour.
+- **Ident code:** each agent gets a hex-style ID (`0xN0-VA`, `0xR0-OK`…) as flavour.
 
-The three code characters (J.A.R.V.I.S., Heimdall, Karen) get **daemon files** instead: uptime, jobs dispatched,
+The three code characters (Switchboard, Warden, Gauge) get **daemon files** instead: uptime, jobs dispatched,
 loops killed, freezes triggered, and usage saved, drawn in a more "machine" look (pure green-on-black text,
 no portrait).
 
 ### Keys (borrowed from k9s and lazygit)
-`?` help · `:` jump anywhere · `/` filter · `Ctrl+P` command palette ("run Vision on #14", "pause Banner") ·
+`?` help · `:` jump anywhere · `/` filter · `Ctrl+P` command palette ("run Prism on #14", "pause Hale") ·
 `Tab` next pane · `z` zoom pane · `Esc` back · `p` pause everything · `x` stop the selected run (asks first).
 
 ### Outside the TUI
@@ -345,8 +345,8 @@ no portrait).
                    │ same SQLite database (company.db)
 ┌──────────────────┴───────────────────────┐
 │ hq engine (background process)           │        keeps working when the TUI is closed
-│  J.A.R.V.I.S. dispatcher + merge queue   │
-│  Heimdall watchdog · Karen meter         │
+│  Switchboard dispatcher + merge queue   │
+│  Warden watchdog · Gauge meter         │
 │  starts agent runs via Claude Agent SDK  │──▶ fresh run per ticket, in a git worktree
 └──────────────────────────────────────────┘
 ```
@@ -377,11 +377,11 @@ Each step ends with a check that must pass before the next one starts.
 | Step | What | Done when |
 |---|---|---|
 | **0. Proof** (½ day) | Confirm the Agent SDK runs on your Pro login. Measure the real starting size of a fresh run. Find how to read the 5-hour usage. Run one agent with a turn limit | One agent finishes a tiny ticket; numbers written down |
-| **1. Engine** | Database, ticket board, J.A.R.V.I.S., brief builder, report format, worktrees, `hq ask` / `hq status` | Shuri takes a real ticket to a merged, tested change with no TUI |
+| **1. Engine** | Database, ticket board, Switchboard, brief builder, report format, worktrees, `hq ask` / `hq status` | Nova takes a real ticket to a merged, tested change with no TUI |
 | **2. The Grid** | The Textual app: Grid, Board, live run view, the cyberpunk theme and glitch effects | You can watch step 1 happen live |
-| **3. The whole cast** | All 17 role files with personalities, the review flow (Cap → Shuri → Vision → Hawkeye), merge queue, approvals screen, Crew screen and **ident files** | "Add a feature" goes from request to merged with reviews, without you touching code; every agent's ident file shows real stats |
-| **4. Memory + chat** | Wong, the library screen, channels and DMs, notes, the loop breaker | A fact learned in one ticket is used correctly in a later one |
-| **5. Usage + watchdog** | Karen's meter and auto-pause, Heimdall, Ledger screen, notifications | A forced loop gets stopped; the company pauses at 80% and resumes on its own |
+| **3. The whole cast** | All 17 role files with personalities, the review flow (Bastion → Nova → Prism → Wraith), merge queue, approvals screen, Crew screen and **ident files** | "Add a feature" goes from request to merged with reviews, without you touching code; every agent's ident file shows real stats |
+| **4. Memory + chat** | Codex, the library screen, channels and DMs, notes, the loop breaker | A fact learned in one ticket is used correctly in a later one |
+| **5. Usage + watchdog** | Gauge's meter and auto-pause, Warden, Ledger screen, notifications | A forced loop gets stopped; the company pauses at 80% and resumes on its own |
 | **6. Polish** | Animations, help screens, `hq` installer, README, snapshot tests for every screen, the 20-task eval | Fresh install on a clean Mac works from the README alone |
 
 Building this will also use your Pro limit, since it's me working in Claude Code. Expect a few sessions per step.
@@ -391,8 +391,7 @@ Step 0 is small and tells us early if anything about Pro needs a different plan.
 
 ## 10. Decisions for you
 
-1. **Name:** is **Vanguard** (command `hq`) OK? Marvel names are fine for a personal project. If you ever make it
-   public, we'd rename the product, and the characters could stay as a theme.
+1. **Name:** is **Vanguard** (command `hq`) OK? 
 2. **The cast:** add, remove or rename anyone? Change any personality? (17 roles above.)
 3. **First real project for the company:** `hautesync-fitting` (the fitting room), or something else?
 4. **Approvals:** is the "always asks you" list right? Currently: pushing to GitHub, deleting files or branches,
