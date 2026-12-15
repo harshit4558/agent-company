@@ -110,6 +110,20 @@ def cmd_roster(a) -> None:
         print(f" {d.emblem} {d.name:<12} {d.handle:<9} code    \"{d.line}\"")
 
 
+def cmd_ask(a) -> None:
+    conn = _conn()
+    project = board.get_project(conn, a.project) if a.project else _only_project(conn)
+    request = " ".join(a.request)
+    t = board.add_ticket(conn, project, f"Plan: {request[:60]}", "director", kind="plan", goal=request,
+                         needs_review=False, priority=a.priority)
+    print(f"#{t.id} → Rook will plan it. Start the engine (hq engine) or watch in hq.")
+
+
+def cmd_decide(a) -> None:
+    conn = _conn()
+    print(board.decide(conn, a.id, approve=a.cmd == "approve", note=a.note or "", allow=a.allow or None))
+
+
 def cmd_approvals(a) -> None:
     conn = _conn()
     rows = conn.execute("SELECT * FROM approvals WHERE state='pending' ORDER BY id").fetchall()
@@ -117,6 +131,8 @@ def cmd_approvals(a) -> None:
         print("Nothing needs you.")
     for r in rows:
         print(f"[{r['id']}] ticket #{r['ticket_id']} from {r['asked_by']}:\n    {r['what']}")
+    if rows:
+        print("\nhq approve <id> [--note ...] [--allow 'exact command']   ·   hq reject <id> [--note ...]")
 
 
 def cmd_engine(a) -> None:
@@ -188,7 +204,19 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("tui", help="open the terminal UI (same as plain `hq`)").set_defaults(fn=cmd_tui)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
-    sub.add_parser("approvals").set_defaults(fn=cmd_approvals)
+    sub.add_parser("approvals", help="what needs you").set_defaults(fn=cmd_approvals)
+    ask = sub.add_parser("ask", help="ask Rook to plan a request into tickets")
+    ask.add_argument("request", nargs="+")
+    ask.add_argument("--project")
+    ask.add_argument("--priority", type=int, default=0)
+    ask.set_defaults(fn=cmd_ask)
+    for name in ("approve", "reject"):
+        d = sub.add_parser(name)
+        d.add_argument("id", type=int)
+        d.add_argument("--note")
+        if name == "approve":
+            d.add_argument("--allow", action="append", help="a command the agent may now run (exact prefix)")
+        d.set_defaults(fn=cmd_decide)
     en = sub.add_parser("engine", help="run Switchboard")
     en.add_argument("--once", action="store_true", help="stop when there is nothing left to do")
     en.add_argument("--concurrency", type=int, default=1)

@@ -18,6 +18,15 @@ ESCALATE_AFTER = 2        # after this many, the ticket goes to the agent's esca
 FINISH_KINDS = ("review", "qa")  # allowed while Gauge says "slow"
 WRITE_KINDS = ("build", "qa")    # kinds that change code and go through check → review → merge
 
+import re as _re
+
+# A change goes to Wraith (security) as well as Prism when its files or diff touch any of these.
+SECURITY_PATH = _re.compile(r"(auth|login|passw|secret|token|crypt|permission|session|oauth|jwt|cookie|"
+                            r"\.github/workflows|dockerfile|requirements.*\.txt|pyproject\.toml|package\.json|"
+                            r"\.env|settings|config)", _re.I)
+SECURITY_DIFF = _re.compile(r"^\+.*\b(subprocess|os\.system|eval\(|exec\(|pickle|yaml\.load|requests\.|urllib|"
+                            r"socket|http[s]?://|sql|password|api[_-]?key|secret|token|chmod|sudo)\b", _re.I | _re.M)
+
 
 class Switchboard:
     def __init__(self, conn, roster: Roster, runner: Runner, concurrency: int = 1,
@@ -94,6 +103,8 @@ class Switchboard:
         if t.kind == "review" and t.review_of:
             target = board.get_ticket(self.conn, t.review_of)
             branch, wt = target.branch, Path(target.worktree)
+        elif t.kind not in WRITE_KINDS:
+            branch, wt = None, Path(project.path)  # planners/researchers read the project, change nothing
         elif t.worktree and Path(t.worktree).exists():
             branch, wt = t.branch, Path(t.worktree)
         else:
@@ -109,12 +120,12 @@ class Switchboard:
             event(self.conn, "dispatch", "switchboard", f"#{t.id} → {agent.name}: {t.title}", t.id)
         self.busy[agent.id] = t.id
         t = board.get_ticket(self.conn, t.id)
-        text = brief.build(self.conn, t, project, wt)
+        text = brief.build(self.conn, t, project, wt, self.roster)
         self.running[t.id] = asyncio.create_task(self._execute(t, agent, run_id, text, wt, log_path))
 
     async def _execute(self, t: Ticket, agent: Agent, run_id: int, text: str, wt: Path, log_path: Path) -> None:
         try:
-            outcome = await self.runner.run(agent, text, wt, log_path)
+            outcome = await self.runner.run(agent, text, wt, log_path, kind=t.kind, grants=tuple(t.grants or ()))
         except Exception as e:  # never let one run take the engine down
             outcome = RunOutcome(report=None, error=f"{type(e).__name__}: {e}")
         try:
@@ -145,6 +156,8 @@ class Switchboard:
         rep = o.report
         if rep is None:
             return self._send_back(t, agent, f"The run ended without a report ({o.error}).")
+        if t.kind == "plan":
+            return self._finish_plan(t, agent, rep)
         for f in rep.get("follow_ups") or []:
             event(self.conn, "follow_up", agent.id, f, t.id)
         self._save_memory_proposals(t, agent, rep)
@@ -176,23 +189,41 @@ class Switchboard:
             if not ok:
                 return self._send_back(t, agent, f"Switchboard ran `{check}` and it failed:\n{tail}")
         if t.needs_review:
+            roles = ["reviewer"]
+            if self._security_relevant(changed, worktree.diff(wt, project.main_branch)) and self.roster.for_role("security"):
+                roles.append("security")
             with tx(self.conn):
                 board.set_state(self.conn, t.id, "review", note=f"{len(changed)} file(s) changed"
-                                + ("" if committed else " (no new commit)"))
-            board.add_ticket(self.conn, t.project_id, f"Review #{t.id}: {t.title}", "reviewer", kind="review",
-                             review_of=t.id, priority=t.priority + 1, needs_review=False, actor="switchboard")
+                                + ("" if committed else " (no new commit)")
+                                + (" · security review too" if "security" in roles else ""))
+            for role in roles:
+                label = "Security review" if role == "security" else "Review"
+                board.add_ticket(self.conn, t.project_id, f"{label} #{t.id}: {t.title}", role, kind="review",
+                                 review_of=t.id, priority=t.priority + 1, needs_review=False, actor="switchboard")
         else:
             await self._merge(t, project)
+
+    @staticmethod
+    def _security_relevant(changed: list[str], diff: str) -> bool:
+        return any(SECURITY_PATH.search(f) for f in changed) or bool(SECURITY_DIFF.search(diff))
 
     async def _finish_review(self, t: Ticket, agent: Agent, rep: dict) -> None:
         target = board.get_ticket(self.conn, t.review_of)
         project = board.get_project(self.conn, target.project_id)
         board.update(self.conn, t.id, worktree=None)
         board.set_state(self.conn, t.id, "done", note=f"{agent.name}: {rep['verdict']}")
+        open_reviews = [r for r in board.list_tickets(self.conn, ("ready", "running", "backlog"))
+                        if r.review_of == target.id and r.id != t.id]
         if rep["verdict"] == "ACCEPT":
             event(self.conn, "review", agent.id, f"#{target.id} ACCEPTED by {agent.name}", target.id)
-            await self._merge(target, project)
+            if open_reviews:
+                return  # the last reviewer to accept triggers the merge
+            if target.state == "review":
+                await self._merge(target, project)
         else:
+            for r in open_reviews:
+                if r.id not in self.running:
+                    board.set_state(self.conn, r.id, "cancelled", note=f"{agent.name} already asked for changes")
             findings = "\n".join(f"- {f}" for f in rep.get("findings") or []) or rep["summary"]
             event(self.conn, "review", agent.id, f"#{target.id} CHANGES NEEDED from {agent.name}", target.id)
             self._send_back(target, self.roster.agents.get(target.assignee or ""),
@@ -219,6 +250,29 @@ class Switchboard:
         with tx(self.conn):
             board.update(self.conn, t.id, worktree=None)
             board.set_state(self.conn, t.id, "done", note=f"merged into {project.main_branch}")
+
+    def _finish_plan(self, t: Ticket, agent: Agent, plan: dict) -> None:
+        if not plan["tickets"]:
+            return self._ask_human(t, agent, plan.get("needs_from_human") or "Rook made no tickets: " + plan["summary"])
+        known_roles = {a.role for a in self.roster.agents.values()}
+        ids: list[int] = []
+        for i, spec in enumerate(plan["tickets"]):
+            role = spec["role"] if spec["role"] in known_roles else "engineer"
+            if role != spec["role"]:
+                event(self.conn, "plan", "switchboard", f"unknown role {spec['role']!r} → engineer", t.id)
+            kind = "qa" if role == "qa" else "research" if role in ("intel",) else "build"
+            nt = board.add_ticket(
+                self.conn, t.project_id, spec["title"], role, goal=spec.get("goal", ""),
+                done_when=spec.get("done_when", ""), kind=kind, check_cmd=spec.get("check"),
+                write_scope=spec.get("write_scope"), after=[ids[j] for j in spec.get("after") or []] + [],
+                priority=t.priority, actor=agent.id)
+            ids.append(nt.id)
+        board.set_state(self.conn, t.id, "done", actor=agent.id,
+                        note=f"{len(ids)} ticket(s): " + ", ".join(f"#{i}" for i in ids))
+        event(self.conn, "plan", agent.id, plan["summary"][:300], t.id)
+        if plan.get("needs_from_human"):
+            self.conn.execute("INSERT INTO approvals (ticket_id, asked_by, what, created_at) VALUES (?,?,?,?)",
+                              (t.id, agent.id, plan["needs_from_human"], time.time()))
 
     def _send_back(self, t: Ticket, agent: Agent | None, why: str) -> None:
         attempts = t.attempts + 1

@@ -26,7 +26,7 @@ class RunOutcome:
 
 
 class Runner(Protocol):
-    async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path) -> RunOutcome: ...
+    async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path, kind: str = "build") -> RunOutcome: ...
 
 
 def _short(value, n: int = 400) -> str:
@@ -53,7 +53,8 @@ class SDKRunner:
     def __init__(self, model_override: str | None = None):
         self.model_override = model_override
 
-    async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path) -> RunOutcome:
+    async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path, kind: str = "build",
+                  grants: tuple[str, ...] = ()) -> RunOutcome:
         from claude_agent_sdk import (
             AssistantMessage,
             ClaudeAgentOptions,
@@ -74,7 +75,8 @@ class SDKRunner:
         tools = agent.tools
 
         async def can_use_tool(tool_name, tool_input, _ctx):
-            d = guard.check(tool_name, tool_input, workdir=workdir, readonly=agent.readonly, allowed_tools=tools)
+            d = guard.check(tool_name, tool_input, workdir=workdir, readonly=agent.readonly, allowed_tools=tools,
+                            grants=grants)
             log.write("guard", tool=tool_name, allow=d.allow, reason=d.reason)
             if d.allow:
                 return PermissionResultAllow()
@@ -89,7 +91,7 @@ class SDKRunner:
             setting_sources=[],          # never load the user's CLAUDE.md, settings or plugins
             permission_mode="default",
             can_use_tool=can_use_tool,
-            output_format=report.OUTPUT_FORMAT,
+            output_format=report.format_for(kind),
         )
         log.write("start", agent=agent.id, model=options.model, workdir=str(workdir))
         try:
@@ -120,7 +122,7 @@ class SDKRunner:
                             out.error = f"{msg.subtype}: {msg.result or msg.errors}"
                         if msg.structured_output is not None:
                             try:
-                                out.report = report.validate(msg.structured_output)
+                                out.report = report.validate_for(kind, msg.structured_output)
                             except report.ReportError as e:
                                 out.error = f"bad report: {e}"
                         elif not out.error:
@@ -139,8 +141,10 @@ class FakeRunner:
         self.script = script
         self.calls: list[tuple[str, str]] = []
 
-    async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path) -> RunOutcome:
+    async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path, kind: str = "build",
+                  grants: tuple[str, ...] = ()) -> RunOutcome:
         self.calls.append((agent.id, brief))
+        self.grants = grants
         log = EventLog(log_path)
         log.write("start", agent=agent.id, model="fake")
         result = self.script(agent, brief, workdir)
@@ -148,7 +152,7 @@ class FakeRunner:
             log.write("end", error=str(result))
             log.close()
             return RunOutcome(report=None, error=str(result))
-        rep = report.validate(result)
+        rep = report.validate_for(kind, result)
         usage = {"input_tokens": 10, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 0,
                  "output_tokens": 20}
         log.write("end", report=rep)

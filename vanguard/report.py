@@ -69,3 +69,62 @@ def blank(**overrides) -> dict:
          "memory_proposals": [], "needs_from_human": None, "follow_ups": []}
     r.update(overrides)
     return validate(r)
+
+
+# ---------- Rook's plan (kind = "plan") ----------
+
+PLAN_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["summary", "tickets", "needs_from_human"],
+    "properties": {
+        "summary": {"type": "string", "description": "The plan in 1-3 plain sentences."},
+        "needs_from_human": {"type": ["string", "null"],
+                             "description": "A question if the request is too unclear to plan, else null."},
+        "tickets": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["title", "role", "goal", "done_when", "after", "check", "write_scope"],
+                "properties": {
+                    "title": {"type": "string"},
+                    "role": {"type": "string", "description": "One of the role keys listed in the brief."},
+                    "goal": {"type": "string"},
+                    "done_when": {"type": "string", "description": "Observable, checkable condition."},
+                    "after": {"type": "array", "items": {"type": "integer"},
+                              "description": "0-based indexes of earlier tickets in THIS list it waits for."},
+                    "check": {"type": ["string", "null"],
+                              "description": "Command that must pass, or null to use the project's check."},
+                    "write_scope": {"type": ["array", "null"], "items": {"type": "string"},
+                                    "description": "Paths it may change, or null for anywhere."},
+                },
+            },
+        },
+    },
+}
+
+PLAN_FORMAT = {"type": "json_schema", "schema": PLAN_SCHEMA}
+
+
+def validate_plan(data: Any) -> dict:
+    if not isinstance(data, dict) or "tickets" not in data or "summary" not in data:
+        raise ReportError("plan must have summary and tickets")
+    for i, t in enumerate(data["tickets"]):
+        for k in ("title", "role"):
+            if not t.get(k):
+                raise ReportError(f"plan ticket {i} has no {k}")
+        for dep in t.get("after") or []:
+            if not isinstance(dep, int) or not 0 <= dep < i:
+                raise ReportError(f"plan ticket {i} waits for {dep}, which is not an earlier ticket")
+    data.setdefault("needs_from_human", None)
+    return data
+
+
+def format_for(kind: str) -> dict:
+    return PLAN_FORMAT if kind == "plan" else OUTPUT_FORMAT
+
+
+def validate_for(kind: str, data: Any) -> dict:
+    return validate_plan(data) if kind == "plan" else validate(data)

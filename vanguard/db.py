@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS tickets (
     attempts    INTEGER NOT NULL DEFAULT 0,
     feedback    TEXT,                                -- why the last attempt was sent back
     needs_review INTEGER NOT NULL DEFAULT 1,
+    grants      TEXT,                                -- JSON list of command prefixes the user approved
     created_at  REAL NOT NULL,
     updated_at  REAL NOT NULL
 );
@@ -120,7 +121,14 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(tickets)")}
+    if "grants" not in cols:
+        conn.execute("ALTER TABLE tickets ADD COLUMN grants TEXT")
 
 
 class tx:

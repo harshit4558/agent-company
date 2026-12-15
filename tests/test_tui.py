@@ -4,7 +4,8 @@ from vanguard import board, report
 from vanguard.runner import FakeRunner
 from vanguard.switchboard import Switchboard
 from vanguard.tui import data
-from vanguard.tui.app import BoardScreen, GridScreen, IdentScreen, VanguardApp, ident_code, scramble
+from vanguard.tui.app import (ApprovalsScreen, BoardScreen, CrewScreen, GridScreen, IdentScreen, VanguardApp,
+                              ident_code, scramble)
 
 
 def fix_script(agent, brief, wd):
@@ -60,3 +61,24 @@ def test_helpers():
     assert ident_code("nova") == "0xN0-VA"
     s = scramble("HELLO WORLD", 5)
     assert s.startswith("HELLO ") and len(s) == 11
+
+
+async def test_approvals_and_crew_screens(conn, crew, project):
+    def script(agent, brief, wd):
+        return report.blank(outcome="needs_approval", needs_from_human="install six")
+
+    t = board.add_ticket(conn, project, "Needs six", "engineer")
+    await Switchboard(conn, crew, FakeRunner(script)).run_until_idle()
+    app = VanguardApp(conn=conn, crew=crew)
+    async with app.run_test(size=(140, 45)) as pilot:
+        await pilot.press("a")
+        await pilot.pause()
+        assert isinstance(app.screen, ApprovalsScreen)
+        assert "install six" in str(app.screen.query_one("#appr-detail").render())
+        await pilot.press("y")
+        await pilot.pause()
+        assert board.get_ticket(conn, t.id).state == "ready"
+        await pilot.press("g")
+        await pilot.press("r")
+        await pilot.pause()
+        assert isinstance(app.screen, CrewScreen)

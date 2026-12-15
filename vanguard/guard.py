@@ -65,7 +65,9 @@ def _secret(path: str) -> bool:
     return any(pat.search(path) for pat in SECRET_PATTERNS)
 
 
-def check(tool: str, args: dict, *, workdir: Path, readonly: bool, allowed_tools: tuple[str, ...]) -> Decision:
+def check(tool: str, args: dict, *, workdir: Path, readonly: bool, allowed_tools: tuple[str, ...],
+          grants: tuple[str, ...] = ()) -> Decision:
+    """`grants` are exact command prefixes the user approved for this ticket (`hq approve --allow ...`)."""
     root = workdir.resolve()
     if tool not in allowed_tools:
         return Decision(False, f"{tool} is not one of your tools.")
@@ -90,6 +92,8 @@ def check(tool: str, args: dict, *, workdir: Path, readonly: bool, allowed_tools
 
     if tool == "Bash":
         cmd = (args.get("command") or "").strip()
+        if grants and any(cmd == g or cmd.startswith(g + " ") for g in grants) and not re.search(r"[;&|`$]", cmd):
+            return Decision(True, "approved by the user")
         for pat, why in BASH_DENY:
             if pat.search(cmd):
                 return Decision(False, f"Blocked: {why}. {ASK_INSTEAD}")

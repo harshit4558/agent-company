@@ -35,6 +35,7 @@ class Ticket:
     attempts: int
     feedback: str | None
     needs_review: bool
+    grants: list[str] | None
     created_at: float
     updated_at: float
 
@@ -43,6 +44,7 @@ class Ticket:
         d = dict(row)
         d["write_scope"] = json.loads(d["write_scope"]) if d["write_scope"] else None
         d["needs_review"] = bool(d["needs_review"])
+        d["grants"] = json.loads(d["grants"]) if d.get("grants") else None
         return cls(**d)
 
 
@@ -144,6 +146,8 @@ def deps_done(conn, tid: int) -> bool:
 def update(conn, tid: int, **fields) -> None:
     if "write_scope" in fields and fields["write_scope"] is not None:
         fields["write_scope"] = json.dumps(fields["write_scope"])
+    if "grants" in fields and fields["grants"] is not None:
+        fields["grants"] = json.dumps(fields["grants"])
     if "needs_review" in fields:
         fields["needs_review"] = int(fields["needs_review"])
     if "state" in fields and fields["state"] not in STATES:
@@ -163,3 +167,44 @@ def last_report(conn, tid: int) -> dict | None:
         "SELECT report FROM runs WHERE ticket_id=? AND report IS NOT NULL ORDER BY id DESC LIMIT 1", (tid,)
     ).fetchone()
     return json.loads(row[0]) if row else None
+
+
+# ---------- approvals ----------
+
+def pending_approvals(conn) -> list[sqlite3.Row]:
+    return conn.execute("SELECT * FROM approvals WHERE state='pending' ORDER BY id").fetchall()
+
+
+def decide(conn, approval_id: int, approve: bool, note: str = "", allow: list[str] | None = None) -> str:
+    """The user answers an approval. Returns a one-line description of what happens next."""
+    row = conn.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
+    if row is None:
+        raise KeyError(f"no approval [{approval_id}]")
+    if row["state"] != "pending":
+        raise ValueError(f"approval [{approval_id}] was already {row['state']}")
+    t = get_ticket(conn, row["ticket_id"]) if row["ticket_id"] else None
+    with tx(conn):
+        conn.execute("UPDATE approvals SET state=?, answer=?, decided_at=? WHERE id=?",
+                     ("approved" if approve else "rejected", note or None, time.time(), approval_id))
+        if t is None:
+            outcome = "noted"
+        elif approve:
+            grants = list(t.grants or []) + list(allow or [])
+            stuck = row["asked_by"] == "switchboard"
+            feedback = (f"The user said: {note}\n" if note else "") + (
+                "The user approved another try." if stuck else f"The user APPROVED your request: {row['what']}")
+            if allow:
+                feedback += "\nYou may now run: " + "; ".join(allow)
+            update(conn, t.id, state="ready", grants=grants or None, feedback=feedback,
+                   attempts=0 if stuck else t.attempts)
+            outcome = f"#{t.id} is back on the board" + (f" with {len(allow)} approved command(s)" if allow else "")
+        elif note:
+            update(conn, t.id, state="ready", feedback=f"The user said NO to: {row['what']}\nTheir note: {note}\n"
+                   "Do the job without it, or explain in needs_from_human why that is impossible.")
+            outcome = f"#{t.id} goes back with your note"
+        else:
+            update(conn, t.id, state="cancelled")
+            outcome = f"#{t.id} cancelled"
+        event(conn, "approval", "you", f"[{approval_id}] {'approved' if approve else 'rejected'}: {outcome}",
+              t.id if t else None)
+    return outcome

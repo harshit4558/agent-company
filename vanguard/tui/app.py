@@ -15,7 +15,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
-from textual.widgets import DataTable, Footer, RichLog, Sparkline, Static
+from textual.widgets import DataTable, Footer, RichLog, Sparkline, Static, Tree
 
 from .. import board, db, paths, roster
 from . import data
@@ -74,6 +74,8 @@ class GridScreen(Screen):
     BINDINGS = [
         Binding("enter", "ident", "ident file"),
         Binding("b", "app.switch_mode('board')", "board"),
+        Binding("a", "app.switch_mode('approvals')", "approvals"),
+        Binding("r", "app.switch_mode('crew')", "crew"),
         Binding("p", "app.toggle_freeze", "freeze"),
         Binding("q", "app.quit", "quit"),
     ]
@@ -243,6 +245,7 @@ def _tool_arg(raw: str) -> str:
 class BoardScreen(Screen):
     BINDINGS = [
         Binding("g", "app.switch_mode('grid')", "grid"),
+        Binding("r", "app.switch_mode('crew')", "crew"),
         Binding("a", "toggle_all", "show done"),
         Binding("p", "app.toggle_freeze", "freeze"),
         Binding("q", "app.quit", "quit"),
@@ -286,6 +289,142 @@ class BoardScreen(Screen):
                           tk.title[:70], Text(str(tk.attempts) if tk.attempts else "", style=AMBER), key=str(tk.id))
         if table.row_count:
             table.move_cursor(row=min(cursor, table.row_count - 1), animate=False)
+
+
+# ---------------------------------------------------------------- approvals
+
+class ApprovalsScreen(Screen):
+    BINDINGS = [
+        Binding("y", "decide(True)", "approve"),
+        Binding("n", "decide(False)", "reject"),
+        Binding("g", "app.switch_mode('grid')", "grid"),
+        Binding("b", "app.switch_mode('board')", "board"),
+        Binding("q", "app.quit", "quit"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        with Horizontal():
+            table = DataTable(id="appr-table", classes="pane", cursor_type="row")
+            table.border_title = "//NEEDS YOU"
+            yield table
+            detail = Static(id="appr-detail", classes="pane")
+            detail.border_title = "//DETAIL"
+            yield detail
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.ids: list[int] = []
+        t = self.query_one(DataTable)
+        t.add_columns("id", "from", "job", "what")
+        self.refresh_all()
+        self.set_interval(1.0, self.refresh_all)
+        t.focus()
+
+    def refresh_all(self) -> None:
+        conn = self.app.conn
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in board.list_projects(conn)) or "-")
+        table = self.query_one(DataTable)
+        cursor = table.cursor_row
+        rows = board.pending_approvals(conn)
+        table.clear()
+        self.ids = [r["id"] for r in rows]
+        for r in rows:
+            a = self.app.crew.agents.get(r["asked_by"])
+            who = f"{a.emblem} {a.name}" if a else r["asked_by"]
+            table.add_row(Text(str(r["id"]), style=AMBER), Text(who, style=CYAN), f"#{r['ticket_id']}",
+                          r["what"].splitlines()[0][:60], key=str(r["id"]))
+        if rows:
+            table.move_cursor(row=min(cursor, len(rows) - 1), animate=False)
+        self._show_detail()
+
+    def _show_detail(self) -> None:
+        detail = self.query_one("#appr-detail", Static)
+        table = self.query_one(DataTable)
+        if not self.ids:
+            detail.update(Text("Nothing needs you. The crew is handling it.", style=DIM))
+            return
+        aid = self.ids[min(table.cursor_row, len(self.ids) - 1)]
+        r = self.app.conn.execute("SELECT * FROM approvals WHERE id=?", (aid,)).fetchone()
+        t = Text()
+        t.append(f"[{aid}] from {r['asked_by']} · ticket #{r['ticket_id']}\n\n", style=f"bold {AMBER}")
+        t.append(r["what"] + "\n\n")
+        t.append("y approve · n reject (cancels the job)\n", style=DIM)
+        t.append("For a note or an allowed command, use:\n", style=DIM)
+        t.append(f"  hq approve {aid} --note '...' --allow '<exact command>'\n  hq reject {aid} --note '...'", style=CYAN)
+        detail.update(t)
+
+    @on(DataTable.RowHighlighted, "#appr-table")
+    def _hl(self, _ev) -> None:
+        self._show_detail()
+
+    def action_decide(self, approve: bool) -> None:
+        if not self.ids:
+            return
+        aid = self.ids[min(self.query_one(DataTable).cursor_row, len(self.ids) - 1)]
+        outcome = board.decide(self.app.conn, aid, approve=approve)
+        self.notify(outcome, title="⌁ APPROVED" if approve else "⌁ REJECTED")
+        self.refresh_all()
+
+
+# ---------------------------------------------------------------- crew (org chart)
+
+DIVISIONS = [
+    ("COMMAND", ("director", "ops", "frontdesk")),
+    ("ENGINEERING", ("architect", "engineer", "junior", "research", "devops", "debugger")),
+    ("QUALITY", ("reviewer", "qa", "security")),
+    ("KNOWLEDGE", ("intel", "librarian", "writer")),
+]
+
+
+class CrewScreen(Screen):
+    BINDINGS = [
+        Binding("g", "app.switch_mode('grid')", "grid"),
+        Binding("b", "app.switch_mode('board')", "board"),
+        Binding("a", "app.switch_mode('approvals')", "approvals"),
+        Binding("q", "app.quit", "quit"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        tree: Tree = Tree(Text("▓▒░ VANGUARD ░▒▓", style=f"bold {MAGENTA}"), id="crew-tree", classes="pane")
+        tree.border_title = "//CREW · enter = ident file"
+        yield tree
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.build_tree()
+        self.set_interval(1.0, self.build_tree)
+        self.query_one(Tree).focus()
+
+    def build_tree(self) -> None:
+        conn = self.app.conn
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in board.list_projects(conn)) or "-")
+        tree = self.query_one(Tree)
+        status = {r.agent.id: r for r in data.crew(conn, self.app.crew)}
+        line = tree.cursor_line
+        tree.clear()
+        tree.root.expand()
+        for div, roles in DIVISIONS:
+            node = tree.root.add(Text(f"◢ {div}", style=f"bold {CYAN}"), expand=True)
+            for a in self.app.crew.agents.values():
+                if a.role in roles:
+                    r = status[a.id]
+                    c = STATUS_COLOR[r.status]
+                    label = Text.assemble((f"{data.GLYPH[r.status]} ", c), (f"{a.emblem} {a.name:<8}", f"bold {c}"),
+                                          (f" {a.handle:<13}", DIM), (f" {a.model:<7}", MAGENTA),
+                                          (f" {r.doing[:40]}", c if r.status != "idle" else DIM))
+                    node.add_leaf(label, data=a.id)
+        machine = tree.root.add(Text("◢ MACHINERY (plain code)", style=f"bold {CYAN}"), expand=True)
+        for d in self.app.crew.daemons.values():
+            machine.add_leaf(Text.assemble((f"≡ {d.emblem} {d.name:<12}", f"bold {LIME}"), (f" {d.handle}", DIM),
+                                           (f"  \"{d.line}\"", DIM)))
+        tree.cursor_line = line
+
+    @on(Tree.NodeSelected)
+    def _open(self, ev: Tree.NodeSelected) -> None:
+        if ev.node.data:
+            self.app.push_screen(IdentScreen(ev.node.data))
 
 
 # ---------------------------------------------------------------- ident files
@@ -419,7 +558,7 @@ def ident_code(agent_id: str) -> str:
 class VanguardApp(App):
     TITLE = "Vanguard"
     CSS_PATH = "theme.tcss"
-    MODES = {"grid": GridScreen, "board": BoardScreen}
+    MODES = {"grid": GridScreen, "board": BoardScreen, "approvals": ApprovalsScreen, "crew": CrewScreen}
     DEFAULT_MODE = "grid"
     BINDINGS = [Binding("ctrl+c", "quit", "quit", show=False)]
 

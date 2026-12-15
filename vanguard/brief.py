@@ -30,7 +30,24 @@ def _dep_context(conn, t: Ticket) -> str:
     return "\n".join(lines)
 
 
-def build(conn, t: Ticket, project: Project, workdir: Path) -> str:
+PLAN_RULES = """\
+How to plan:
+- Cut the request into small tickets (one sitting each), at most 8. One ticket is fine for a small request.
+- Every ticket needs a role from the list below, a goal, an observable done_when, and a check command
+  (or null to use the project's check).
+- Test first: when behaviour changes, put a `qa` ticket first that writes the test (and shows it failing),
+  and make the build ticket wait for it with `after`.
+- Use `after` (0-based indexes into your own list) only for real dependencies, so independent work can run.
+- Give write_scope (paths) when you can, so two engineers never edit the same files.
+- Use `junior` for small, clear fixes, `engineer` for most building, `architect` first for big features.
+- Don't plan reviews: every change is reviewed automatically.
+- If the request is too unclear to plan, return no tickets and ask your question in needs_from_human.
+- Read the code first (you are read-only) so the tickets name real files."""
+
+
+def build(conn, t: Ticket, project: Project, workdir: Path, roster=None) -> str:
+    if t.kind == "plan":
+        return _plan_brief(t, project, workdir, roster)
     out = [f"# Job #{t.id}: {t.title}", ""]
     if t.goal:
         out += ["## Goal", t.goal.strip(), ""]
@@ -67,3 +84,24 @@ def build(conn, t: Ticket, project: Project, workdir: Path) -> str:
     if mem:
         out += ["## Company memory (index)", mem, ""]
     return "\n".join(out).rstrip() + "\n"
+
+
+def _plan_brief(t: Ticket, project: Project, workdir: Path, roster) -> str:
+    roles = []
+    if roster is not None:
+        seen = set()
+        for a in roster.agents.values():
+            if a.role in seen or a.role in ("director", "frontdesk", "ops", "librarian"):
+                continue
+            seen.add(a.role)
+            roles.append(f"- `{a.role}`: {a.name}, {a.title}. {a.job}")
+    out = [f"# Plan request #{t.id}", "", "## What the user asked for", t.goal.strip() or t.title, "",
+           "## The project", f"`{project.name}` at `{workdir}` (main branch `{project.main_branch}`). "
+           f"Default check: `{project.check_cmd or 'none set'}`.", "",
+           "## Roles you can assign", *roles, "", PLAN_RULES, ""]
+    if t.feedback:
+        out += ["## Feedback on your last plan", t.feedback.strip(), ""]
+    mem = _memory_index()
+    if mem:
+        out += ["## Company memory (index)", mem, ""]
+    return "\n".join(out)
