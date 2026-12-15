@@ -12,7 +12,8 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - Step 3: **done** 2026-12-16: `hq ask` → Rook plans tickets (test-first), security diffs also go to Wraith, every reviewer must ACCEPT, approvals (`hq approve/reject`, `--allow` exact commands), Approvals + Crew screens, `hq help` cheat sheet. `hq` installed globally via `uv tool install --editable`. 29 tests.
 - One command: plain `hq` auto-starts the engine in the background (vanguard/engine.py; `hq start/stop`); engine recovers runs left 'running' by a dead engine.
 - Step 4: **done** 2026-12-16: Codex tidies memory (proposals → INDEX/topics/roles, archive; failed tidy backs off 1h), agents get their role lessons in briefs, chat (`hq say`, `hq chat`, Comms screen `c`; Echo answers by default, @name/DM picks an agent, real work → Rook), Library screen `m`, `hq memory [add|tidy]`. Only the user starts chats, so no agent chat loops. 36 tests.
-- Step 5 (Warden watchdog, Ledger screen, Mac notifications): **next**.
+- Step 5: **done** 2026-12-16: Warden (loop = same tool call 4x in last 8, stall 5 min, run over 30 min, daily cap 150 runs) interrupts runs and logs events; macOS notifications (needs you, stuck, merged, replies, frozen; VANGUARD_NOTIFY=0 to mute); Ledger screen `l`. 41 tests.
+- Step 6 (polish): **next**.
 
 ## Step 1 checklist (done = Nova takes a real ticket to a tested, merged change, no TUI)
 - [x] package skeleton `vanguard/`, `hq` CLI entry point
@@ -28,7 +29,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - [x] end-to-end check on a sandbox repo
 
 ## Next action
-Step 5 (design §6, §9): Warden = PreToolUse/tool-event checks in runner: same tool+input repeated N times → interrupt run; run over 2x role's usual turns/tokens → stop; per-day run cap. Ledger screen (l): tokens by agent/model/day, Pro window history from usage_snapshots. macOS notifications (osascript) on approvals/stuck/merges. Not yet tried for real: `hq ask` (real Rook), `hq say` (real Echo), a real Codex tidy.
+Step 6 (design §9): help screen (?) in the TUI, command-palette commands (Ctrl+P: ask, say, freeze, open agent), `:` jump bar, snapshot tests for every screen, README walkthrough, a 20-task real eval (only with the user's OK: it costs usage). Still untried for real: Rook planning, Echo chat, Codex tidy, Warden interrupt on a live run.
 
 ## Notes / gotchas
 - Code: `vanguard/` (board, db, roster.toml, brief, guard, runner, gauge, switchboard, worktree, cli). Tests: `uv run pytest -q` (18 pass, fake runner, no tokens).

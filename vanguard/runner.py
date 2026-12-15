@@ -10,7 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
 
+import asyncio
+
 from . import guard, report
+from .warden import Warden
 from .roster import Agent, system_prompt
 
 READONLY_KINDS = ("chat", "plan", "review", "research")
@@ -52,8 +55,9 @@ class EventLog:
 
 
 class SDKRunner:
-    def __init__(self, model_override: str | None = None):
+    def __init__(self, model_override: str | None = None, warden_factory=Warden):
         self.model_override = model_override
+        self.warden_factory = warden_factory
 
     async def run(self, agent: Agent, brief: str, workdir: Path, log_path: Path, kind: str = "build",
                   grants: tuple[str, ...] = ()) -> RunOutcome:
@@ -97,10 +101,33 @@ class SDKRunner:
             output_format=report.format_for(kind),
         )
         log.write("start", agent=agent.id, model=options.model, workdir=str(workdir))
+        warden = self.warden_factory()
         try:
             async with ClaudeSDKClient(options=options) as client:
                 await client.query(brief)
-                async for msg in client.receive_response():
+                stream = client.receive_response().__aiter__()
+                stop_reason = None
+                while True:
+                    try:
+                        msg = await asyncio.wait_for(stream.__anext__(), timeout=warden.stall_seconds)
+                    except StopAsyncIteration:
+                        break
+                    except asyncio.TimeoutError:
+                        stop_reason = f"Warden stopped the run: no sign of life for {warden.stall_seconds:.0f}s (stalled)."
+                    if stop_reason is None:
+                        stop_reason = warden.overrun()
+                    if stop_reason is None and isinstance(msg, AssistantMessage):
+                        for b in msg.content:
+                            if isinstance(b, ToolUseBlock):
+                                stop_reason = stop_reason or warden.observe_tool(b.name, b.input)
+                    if stop_reason:
+                        log.write("warden", reason=stop_reason)
+                        out.error = stop_reason
+                        try:
+                            await client.interrupt()
+                        except Exception:
+                            pass
+                        break
                     if isinstance(msg, SystemMessage) and msg.subtype == "init":
                         out.model = (msg.data or {}).get("model")
                     elif isinstance(msg, RateLimitEvent):

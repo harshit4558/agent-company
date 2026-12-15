@@ -7,7 +7,7 @@ import json
 import time
 from pathlib import Path
 
-from . import board, brief, chat, gauge, memory, paths, worktree
+from . import board, brief, chat, gauge, memory, notify, paths, warden, worktree
 from .board import Ticket
 from .db import event, tx
 from .roster import Agent, Roster
@@ -36,6 +36,7 @@ class Switchboard:
         self.runner = runner
         self.concurrency = concurrency
         self.slow_at, self.freeze_at = slow_at, freeze_at
+        self.daily_cap = warden.DAILY_RUN_CAP
         self.running: dict[int, asyncio.Task] = {}
         self.busy: dict[str, int] = {}  # agent id -> ticket id
         self._last_gauge_note: str | None = None
@@ -92,8 +93,16 @@ class Switchboard:
         v = gauge.verdict(self.conn, slow_at=self.slow_at, freeze_at=self.freeze_at)
         if v.level != "go" and v.reason != self._last_gauge_note:
             event(self.conn, "gauge", "gauge", f"{v.level.upper()}: {v.reason}")
+            if v.level == "freeze":
+                notify.send("Frozen for usage", v.reason)
             self._last_gauge_note = v.reason
         if v.level == "freeze":
+            return []
+        if warden.runs_today(self.conn) >= self.daily_cap:
+            if self._last_gauge_note != "daily cap":
+                event(self.conn, "warden", "warden", f"daily cap of {self.daily_cap} runs reached; resuming tomorrow")
+                notify.send("Daily cap reached", f"{self.daily_cap} runs today. The crew rests until tomorrow.")
+                self._last_gauge_note = "daily cap"
             return []
         if v.level == "go" and not self.running and memory.needs_tidy() and self.roster.agents.get("codex"):
             projects = board.list_projects(self.conn)
@@ -160,6 +169,9 @@ class Switchboard:
             self.running.pop(t.id, None)
 
     def _record_run(self, run_id: int, o: RunOutcome) -> None:
+        if o.error and o.error.startswith("Warden"):
+            row = self.conn.execute("SELECT ticket_id FROM runs WHERE id=?", (run_id,)).fetchone()
+            event(self.conn, "warden", "warden", o.error, row["ticket_id"] if row else None)
         u = o.usage or {}
         self.conn.execute(
             """UPDATE runs SET status=?, ended_at=?, turns=?, model=COALESCE(?, model), input_tokens=?,
@@ -283,9 +295,11 @@ class Switchboard:
         with tx(self.conn):
             board.update(self.conn, t.id, worktree=None)
             board.set_state(self.conn, t.id, "done", note=f"merged into {project.main_branch}")
+        notify.send("Merged", f"#{t.id} {t.title} is in {project.main_branch}.")
 
     def _finish_chat(self, t: Ticket, agent: Agent, rep: dict) -> None:
         chat.reply(self.conn, t.id, agent.id, rep["summary"])
+        notify.send(f"{agent.name} replied", rep["summary"][:200])
         work = [f for f in rep.get("follow_ups") or [] if f.strip()]
         if work:
             pt = board.add_ticket(self.conn, t.project_id, f"Plan: {work[0][:60]}", "director", kind="plan",
@@ -327,6 +341,8 @@ class Switchboard:
                                   (t.id, "switchboard", f"#{t.id} is stuck after {attempts} attempts:\n{why}",
                                    time.time()))
                 event(self.conn, "stuck", "switchboard", f"#{t.id} stuck after {attempts} attempts", t.id)
+            notify.send("A job is stuck", f"#{t.id} {t.title}: tried {attempts} times. It needs you (hq approvals).",
+                        sound=True)
             return
         assignee = t.assignee  # the same agent retries with the feedback in its brief...
         current = self.roster.agents.get(t.assignee or "") or agent
@@ -344,6 +360,7 @@ class Switchboard:
             self.conn.execute("INSERT INTO approvals (ticket_id, asked_by, what, created_at) VALUES (?,?,?,?)",
                               (t.id, agent.id, what, time.time()))
             event(self.conn, "approval", agent.id, f"#{t.id} needs you: {what[:160]}", t.id)
+        notify.send(f"{agent.name} needs you", f"#{t.id}: {what}", sound=True)
 
     def _save_memory_proposals(self, t: Ticket, agent: Agent, rep: dict) -> None:
         for p in rep.get("memory_proposals") or []:

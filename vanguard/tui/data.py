@@ -208,3 +208,44 @@ def lessons(agent_id: str, limit: int = 3) -> list[str]:
         return []
     return [line.lstrip("-• ").strip() for line in f.read_text(encoding="utf-8").splitlines()
             if line.strip().startswith(("-", "•"))][:limit]
+
+
+# ---------- ledger ----------
+
+TOKENS_SQL = "COALESCE(SUM(input_tokens + cache_write + cache_read + output_tokens), 0)"
+
+
+def ledger_by(conn, column: str) -> list[dict]:
+    assert column in ("agent_id", "model")
+    rows = conn.execute(
+        f"""SELECT {column} AS key, COUNT(*) AS runs, {TOKENS_SQL} AS tokens,
+                   COALESCE(SUM(output_tokens),0) AS out, COALESCE(SUM(cache_read),0) AS cached,
+                   COALESCE(AVG(turns),0) AS turns, COALESCE(SUM(cost_estimate),0) AS cost,
+                   SUM(status='error') AS errors
+            FROM runs WHERE status != 'running' GROUP BY {column} ORDER BY tokens DESC""").fetchall()
+    return [dict(r) for r in rows]
+
+
+def ledger_days(conn, days: int = 14) -> list[int]:
+    now = time.time()
+    out = [0] * days
+    for ts, tok in conn.execute(f"SELECT started_at, input_tokens + cache_write + cache_read + output_tokens "
+                                f"FROM runs WHERE started_at >= ?", (now - days * 86400,)):
+        d = int((now - ts) // 86400)
+        if 0 <= d < days:
+            out[days - 1 - d] += tok or 0
+    return out
+
+
+def window_history(conn, limit: int = 60) -> list[float]:
+    rows = conn.execute("SELECT five_hour FROM usage_snapshots WHERE five_hour IS NOT NULL "
+                        "ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return [r[0] for r in reversed(rows)]
+
+
+def top_tickets(conn, n: int = 6) -> list[dict]:
+    rows = conn.execute(
+        f"""SELECT t.id, t.title, t.state, COUNT(r.id) AS runs, {TOKENS_SQL} AS tokens
+            FROM runs r JOIN tickets t ON t.id = r.ticket_id GROUP BY t.id ORDER BY tokens DESC LIMIT ?""",
+        (n,)).fetchall()
+    return [dict(r) for r in rows]

@@ -326,7 +326,7 @@ CHEATSHEET = [
         ("hq pause / hq resume", "freeze / unfreeze new runs"),
     ]),
     ("IN THE UI", [
-        ("g  b  a  r  c  m", "Grid · Board · Approvals · Crew · Comms · Library"),
+        ("g  b  a  r  c  m  l", "Grid · Board · Approvals · Crew · Comms · Library · Ledger"),
         ("enter", "open an agent's ident file (esc to close)"),
         ("y / n", "approve / reject (Approvals screen)"),
         ("p", "freeze / unfreeze"),

@@ -81,6 +81,7 @@ class GridScreen(Screen):
         Binding("r", "app.switch_mode('crew')", "crew"),
         Binding("c", "app.switch_mode('comms')", "comms"),
         Binding("m", "app.switch_mode('library')", "library"),
+        Binding("l", "app.switch_mode('ledger')", "ledger"),
         Binding("p", "app.toggle_freeze", "freeze"),
         Binding("q", "app.quit", "quit"),
     ]
@@ -579,6 +580,86 @@ class LibraryScreen(Screen):
             self.show(Path(ev.row_key.value))
 
 
+# ---------------------------------------------------------------- ledger (usage)
+
+def fmt_tokens(n: float) -> str:
+    return f"{n / 1e6:.2f}M" if n >= 1e6 else f"{n / 1e3:.1f}K" if n >= 1e3 else f"{n:.0f}"
+
+
+class LedgerScreen(Screen):
+    BINDINGS = [
+        Binding("g", "app.switch_mode('grid')", "grid"),
+        Binding("b", "app.switch_mode('board')", "board"),
+        Binding("q", "app.quit", "quit"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        with Horizontal():
+            with Vertical(id="ledger-left"):
+                by_agent = DataTable(id="by-agent", classes="pane", cursor_type="row")
+                by_agent.border_title = "//BY AGENT"
+                yield by_agent
+                by_model = DataTable(id="by-model", classes="pane", cursor_type="none")
+                by_model.border_title = "//BY MODEL"
+                yield by_model
+            with Vertical(id="ledger-right"):
+                with Vertical(id="window-box", classes="pane") as box:
+                    box.border_title = "//PRO WINDOW (recent readings)"
+                    yield Static(id="window-text")
+                    yield Sparkline([0], id="window-spark")
+                with Vertical(id="days-box", classes="pane") as box2:
+                    box2.border_title = "//TOKENS PER DAY (14d)"
+                    yield Static(id="days-text")
+                    yield Sparkline([0], id="days-spark")
+                top = DataTable(id="top-tickets", classes="pane", cursor_type="none")
+                top.border_title = "//HEAVIEST JOBS"
+                yield top
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.query_one("#by-agent", DataTable).add_columns("agent", "runs", "tokens", "share", "out", "avg turns", "errors")
+        self.query_one("#by-model", DataTable).add_columns("model", "runs", "tokens", "cache hits", "out")
+        self.query_one("#top-tickets", DataTable).add_columns("#", "job", "runs", "tokens")
+        self.refresh_all()
+        self.set_interval(2.0, self.refresh_all)
+
+    def refresh_all(self) -> None:
+        conn = self.app.conn
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in board.list_projects(conn)) or "-")
+        agents = data.ledger_by(conn, "agent_id")
+        total = sum(r["tokens"] for r in agents) or 1
+        t = self.query_one("#by-agent", DataTable)
+        t.clear()
+        for r in agents:
+            a = self.app.crew.agents.get(r["key"])
+            t.add_row(Text(f"{a.emblem} {a.name}" if a else r["key"], style=CYAN), str(r["runs"]),
+                      fmt_tokens(r["tokens"]), bar(r["tokens"] / total, 10), fmt_tokens(r["out"]),
+                      f"{r['turns']:.0f}", Text(str(r["errors"] or ""), style=RED))
+        m = self.query_one("#by-model", DataTable)
+        m.clear()
+        for r in data.ledger_by(conn, "model"):
+            hit = r["cached"] / r["tokens"] if r["tokens"] else 0
+            m.add_row(Text(str(r["key"]), style=MAGENTA), str(r["runs"]), fmt_tokens(r["tokens"]),
+                      f"{hit:.0%}", fmt_tokens(r["out"]))
+        hist = data.window_history(conn)
+        u = data.usage(conn)
+        self.query_one("#window-text", Static).update(
+            Text.assemble(("now ", DIM), (f"{u.five_hour:.0%}" if u and u.five_hour is not None else "-", "bold"),
+                          ("   week ", DIM), (f"{u.seven_day:.0%}" if u and u.seven_day is not None else "-", "bold"),
+                          ("   readings ", DIM), (str(len(hist)), "")))
+        self.query_one("#window-spark", Sparkline).data = hist or [0]
+        days = data.ledger_days(conn)
+        self.query_one("#days-text", Static).update(
+            Text.assemble(("today ", DIM), (fmt_tokens(days[-1]), "bold"), ("   14 days ", DIM),
+                          (fmt_tokens(sum(days)), "bold")))
+        self.query_one("#days-spark", Sparkline).data = days
+        top = self.query_one("#top-tickets", DataTable)
+        top.clear()
+        for r in data.top_tickets(conn):
+            top.add_row(Text(str(r["id"]), style=DIM), r["title"][:40], str(r["runs"]), fmt_tokens(r["tokens"]))
+
+
 # ---------------------------------------------------------------- ident files
 
 class IdentScreen(ModalScreen):
@@ -711,7 +792,7 @@ class VanguardApp(App):
     TITLE = "Vanguard"
     CSS_PATH = "theme.tcss"
     MODES = {"grid": GridScreen, "board": BoardScreen, "approvals": ApprovalsScreen, "crew": CrewScreen,
-             "comms": CommsScreen, "library": LibraryScreen}
+             "comms": CommsScreen, "library": LibraryScreen, "ledger": LedgerScreen}
     DEFAULT_MODE = "grid"
     BINDINGS = [Binding("ctrl+c", "quit", "quit", show=False)]
 

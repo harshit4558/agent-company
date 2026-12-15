@@ -83,3 +83,11 @@ IdentScreen { align: center middle; background: #0B0420 85%; }
 #chat-input { border: heavy #FF2E97; background: #160833; color: #E8E0FF; }
 #lib-files { width: 34; }
 #lib-view { width: 1fr; }
+
+/* ---------- ledger ---------- */
+#ledger-left { width: 3fr; }
+#ledger-right { width: 2fr; }
+#by-agent { height: 2fr; }
+#by-model { height: 1fr; }
+#window-box, #days-box { height: 5; }
+#top-tickets { height: 1fr; }

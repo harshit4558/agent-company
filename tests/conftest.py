@@ -10,6 +10,7 @@ from vanguard import board, db, roster
 def vanguard_home(tmp_path, monkeypatch):
     home = tmp_path / "vhome"
     monkeypatch.setenv("VANGUARD_HOME", str(home))
+    monkeypatch.setenv("VANGUARD_NOTIFY", "0")
     return home
 
 
