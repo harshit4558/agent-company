@@ -11,7 +11,7 @@ import sys
 
 import signal
 
-from . import board, db, engine, gauge, paths, roster
+from . import board, chat, db, engine, gauge, memory, paths, roster
 from .runner import SDKRunner
 from .switchboard import Switchboard
 
@@ -123,6 +123,45 @@ def cmd_ask(a) -> None:
     print(f"#{t.id} → Rook will plan it. Start the engine (hq engine) or watch in hq.")
 
 
+def cmd_say(a) -> None:
+    conn = _conn()
+    text = " ".join(a.text)
+    channel = f"@{a.to}" if a.to else chat.DEFAULT_CHANNEL
+    try:
+        t = chat.user_says(conn, roster.load(), text, channel=channel)
+    except ValueError as e:
+        sys.exit(str(e))
+    print(f"→ {roster.load().get(t.assignee).name} will answer in {channel} (job #{t.id}). "
+          f"Read replies with: hq chat" + (f" {a.to}" if a.to else ""))
+
+
+def cmd_chat(a) -> None:
+    conn = _conn()
+    channel = f"@{a.who}" if a.who else chat.DEFAULT_CHANNEL
+    crew = roster.load()
+    for m in chat.recent(conn, channel, limit=a.n):
+        who = "you" if m["sender"] == "user" else (crew.agents[m["sender"]].name if m["sender"] in crew.agents
+                                                    else m["sender"])
+        print(f"{dt.datetime.fromtimestamp(m['ts']):%H:%M} {who:>11} │ {m['text']}")
+
+
+def cmd_memory(a) -> None:
+    memory.ensure()
+    if a.action == "add":
+        memory.propose(" ".join(a.text), "user", trusted=True)
+        print("Noted as a trusted fact. Codex files it at the next tidy.")
+    elif a.action == "tidy":
+        conn = _conn()
+        projects = board.list_projects(conn)
+        if not projects:
+            sys.exit("Add a project first.")
+        tid = memory.queue_tidy(conn, projects[0].id, force=True)
+        print(f"#{tid} queued for Codex." if tid else "A tidy is already queued.")
+    else:
+        print(memory.index_file().read_text(encoding="utf-8"))
+        print(f"({len(memory.pending())} proposal(s) waiting for Codex · library: {memory.root()})")
+
+
 def cmd_decide(a) -> None:
     conn = _conn()
     print(board.decide(conn, a.id, approve=a.cmd == "approve", note=a.note or "", allow=a.allow or None))
@@ -219,6 +258,18 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
     sub.add_parser("approvals", help="what needs you").set_defaults(fn=cmd_approvals)
+    sy = sub.add_parser("say", help="talk to the crew (@name to pick someone; Echo answers otherwise)")
+    sy.add_argument("text", nargs="+")
+    sy.add_argument("--to", help="DM one agent, e.g. --to nova")
+    sy.set_defaults(fn=cmd_say)
+    ch = sub.add_parser("chat", help="read a channel (#hq) or a DM (hq chat nova)")
+    ch.add_argument("who", nargs="?")
+    ch.add_argument("-n", type=int, default=30)
+    ch.set_defaults(fn=cmd_chat)
+    me = sub.add_parser("memory", help="the company memory: show | add <fact> | tidy")
+    me.add_argument("action", nargs="?", choices=("show", "add", "tidy"), default="show")
+    me.add_argument("text", nargs="*")
+    me.set_defaults(fn=cmd_memory)
     ask = sub.add_parser("ask", help="ask Rook to plan a request into tickets")
     ask.add_argument("request", nargs="+")
     ask.add_argument("--project")
@@ -258,6 +309,12 @@ CHEATSHEET = [
         ("hq ticket list [--all]", "the board"),
         ("hq ticket show <id>", "a ticket's brief, runs and report"),
     ]),
+    ("TALK & REMEMBER", [
+        ("hq say \"<message>\"", "talk to the crew (Echo answers; @nova picks Nova)"),
+        ("hq say --to nova \"<message>\"", "DM one agent"),
+        ("hq chat [nova]", "read #hq, or your DM with one agent"),
+        ("hq memory [add \"<fact>\" | tidy]", "the company memory (Codex keeps it)"),
+    ]),
     ("YOUR CALLS", [
         ("hq approvals", "what needs your OK"),
         ("hq approve <id> [--note ...] [--allow \"cmd\"]", "say yes (optionally allow one exact command)"),
@@ -269,7 +326,7 @@ CHEATSHEET = [
         ("hq pause / hq resume", "freeze / unfreeze new runs"),
     ]),
     ("IN THE UI", [
-        ("g  b  a  r", "Grid · Board · Approvals · Crew"),
+        ("g  b  a  r  c  m", "Grid · Board · Approvals · Crew · Comms · Library"),
         ("enter", "open an agent's ident file (esc to close)"),
         ("y / n", "approve / reject (Approvals screen)"),
         ("p", "freeze / unfreeze"),

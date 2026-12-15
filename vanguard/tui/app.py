@@ -15,9 +15,9 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
-from textual.widgets import DataTable, Footer, RichLog, Sparkline, Static, Tree
+from textual.widgets import DataTable, Footer, Input, Markdown, RichLog, Sparkline, Static, Tree
 
-from .. import board, db, engine, paths, roster
+from .. import board, chat, db, engine, memory, paths, roster
 from . import data
 
 MAGENTA, CYAN, LIME, VIOLET, DIM, AMBER, RED = "#FF2E97", "#00F0FF", "#C6FF00", "#3A1F5D", "#9D8FC4", "#FFB000", "#FF3B5C"
@@ -79,6 +79,8 @@ class GridScreen(Screen):
         Binding("b", "app.switch_mode('board')", "board"),
         Binding("a", "app.switch_mode('approvals')", "approvals"),
         Binding("r", "app.switch_mode('crew')", "crew"),
+        Binding("c", "app.switch_mode('comms')", "comms"),
+        Binding("m", "app.switch_mode('library')", "library"),
         Binding("p", "app.toggle_freeze", "freeze"),
         Binding("q", "app.quit", "quit"),
     ]
@@ -430,6 +432,153 @@ class CrewScreen(Screen):
             self.app.push_screen(IdentScreen(ev.node.data))
 
 
+# ---------------------------------------------------------------- comms (chat)
+
+class CommsScreen(Screen):
+    BINDINGS = [
+        Binding("escape", "app.switch_mode('grid')", "grid"),
+        Binding("ctrl+n", "next_channel", "next channel"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        with Horizontal():
+            chans = DataTable(id="chans", classes="pane", cursor_type="row", show_header=False)
+            chans.border_title = "//CHANNELS"
+            yield chans
+            with Vertical(id="chat-col"):
+                log = RichLog(id="chat-log", classes="pane", wrap=True, markup=False, min_width=20)
+                log.border_title = "//#HQ"
+                yield log
+                yield Input(placeholder="message the crew… (@nova to pick someone, Enter to send)", id="chat-input")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.channel = chat.DEFAULT_CHANNEL
+        self.last_id = 0
+        t = self.query_one("#chans", DataTable)
+        t.add_column("ch")
+        for ch in chat.channels(self.app.conn, self.app.crew):
+            a = self.app.crew.agents.get(ch[1:]) if ch.startswith("@") else None
+            t.add_row(Text(f"{a.emblem} {a.name}" if a else ch, style=CYAN if a else f"bold {MAGENTA}"), key=ch)
+        self.refresh_all()
+        self.set_interval(0.5, self.refresh_all)
+        self.query_one("#chat-input", Input).focus()
+
+    def refresh_all(self) -> None:
+        conn = self.app.conn
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in board.list_projects(conn)) or "-")
+        log = self.query_one("#chat-log", RichLog)
+        for m in chat.recent(conn, self.channel, limit=200, after_id=self.last_id):
+            self.last_id = m["id"]
+            log.write(self.render_msg(m))
+        busy = conn.execute("SELECT t.assignee FROM tickets t JOIN messages m ON m.ticket_id=t.id "
+                            "WHERE m.channel=? AND t.kind='chat' AND t.state IN ('ready','running') LIMIT 1",
+                            (self.channel,)).fetchone()
+        name = self.app.crew.agents.get(busy["assignee"]).name if busy and busy["assignee"] in self.app.crew.agents else None
+        log.border_subtitle = f"{name} is typing ▒▓█▓▒" if name else ""
+
+    def render_msg(self, m: dict) -> Text:
+        t = Text()
+        t.append(f"{dt.datetime.fromtimestamp(m['ts']):%H:%M} ", style=DIM)
+        if m["sender"] == "user":
+            t.append("you ", style=f"bold {AMBER}")
+        elif m["sender"] in self.app.crew.agents:
+            a = self.app.crew.agents[m["sender"]]
+            t.append(f"{a.emblem} {a.name} ", style=f"bold {MAGENTA}")
+        else:
+            t.append(f"≡ {m['sender']} ", style=f"bold {LIME}")
+        t.append(m["text"])
+        return t
+
+    def switch_to(self, ch: str) -> None:
+        self.channel, self.last_id = ch, 0
+        log = self.query_one("#chat-log", RichLog)
+        log.clear()
+        a = self.app.crew.agents.get(ch[1:]) if ch.startswith("@") else None
+        log.border_title = f"//DM {a.name.upper()}" if a else f"//{ch.upper()}"
+        self.refresh_all()
+
+    @on(DataTable.RowSelected, "#chans")
+    def _pick(self, ev: DataTable.RowSelected) -> None:
+        self.switch_to(ev.row_key.value)
+        self.query_one("#chat-input", Input).focus()
+
+    def action_next_channel(self) -> None:
+        t = self.query_one("#chans", DataTable)
+        t.move_cursor(row=(t.cursor_row + 1) % t.row_count)
+        self.switch_to(list(t.rows)[t.cursor_row].value)
+
+    @on(Input.Submitted, "#chat-input")
+    def _send(self, ev: Input.Submitted) -> None:
+        text = ev.value.strip()
+        if not text:
+            return
+        try:
+            chat.user_says(self.app.conn, self.app.crew, text, channel=self.channel)
+        except ValueError as e:
+            self.notify(str(e), severity="error")
+            return
+        ev.input.value = ""
+        self.refresh_all()
+
+
+# ---------------------------------------------------------------- library (memory)
+
+class LibraryScreen(Screen):
+    BINDINGS = [
+        Binding("g", "app.switch_mode('grid')", "grid"),
+        Binding("c", "app.switch_mode('comms')", "comms"),
+        Binding("q", "app.quit", "quit"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        with Horizontal():
+            files = DataTable(id="lib-files", classes="pane", cursor_type="row", show_header=False)
+            files.border_title = "//LIBRARY"
+            yield files
+            view = Markdown(id="lib-view", classes="pane")
+            view.border_title = "//INDEX.md"
+            yield view
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.paths: list[Path] = []
+        self.refresh_files()
+        self.set_interval(3.0, self.refresh_files)
+        self.query_one("#lib-files").focus()
+
+    def refresh_files(self) -> None:
+        conn = self.app.conn
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in board.list_projects(conn)) or "-")
+        t = self.query_one("#lib-files", DataTable)
+        files = memory.files()
+        if files == self.paths:
+            return
+        cursor = t.cursor_row
+        self.paths = files
+        t.clear(columns=True)
+        t.add_column("file")
+        for f in files:
+            label = f.name if f.parent == memory.root() else f"{f.parent.name}/{f.stem}"
+            t.add_row(Text(label, style=f"bold {MAGENTA}" if f.name == "INDEX.md" else CYAN), key=str(f))
+        n = len(memory.pending())
+        t.border_subtitle = f"{n} waiting for Codex" if n else ""
+        t.move_cursor(row=min(cursor, len(files) - 1), animate=False)
+        self.show(files[min(cursor, len(files) - 1)])
+
+    def show(self, f: Path) -> None:
+        view = self.query_one("#lib-view", Markdown)
+        view.border_title = f"//{f.name}"
+        view.update(f.read_text(encoding="utf-8") if f.exists() else "_missing_")
+
+    @on(DataTable.RowHighlighted, "#lib-files")
+    def _hl(self, ev: DataTable.RowHighlighted) -> None:
+        if ev.row_key and ev.row_key.value:
+            self.show(Path(ev.row_key.value))
+
+
 # ---------------------------------------------------------------- ident files
 
 class IdentScreen(ModalScreen):
@@ -561,7 +710,8 @@ def ident_code(agent_id: str) -> str:
 class VanguardApp(App):
     TITLE = "Vanguard"
     CSS_PATH = "theme.tcss"
-    MODES = {"grid": GridScreen, "board": BoardScreen, "approvals": ApprovalsScreen, "crew": CrewScreen}
+    MODES = {"grid": GridScreen, "board": BoardScreen, "approvals": ApprovalsScreen, "crew": CrewScreen,
+             "comms": CommsScreen, "library": LibraryScreen}
     DEFAULT_MODE = "grid"
     BINDINGS = [Binding("ctrl+c", "quit", "quit", show=False)]
 

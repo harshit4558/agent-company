@@ -11,7 +11,8 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - Step 2 (TUI): **done** 2026-12-16: Grid, Board, ident files, decrypt effect, freeze key; 21 tests pass.
 - Step 3: **done** 2026-12-16: `hq ask` → Rook plans tickets (test-first), security diffs also go to Wraith, every reviewer must ACCEPT, approvals (`hq approve/reject`, `--allow` exact commands), Approvals + Crew screens, `hq help` cheat sheet. `hq` installed globally via `uv tool install --editable`. 29 tests.
 - One command: plain `hq` auto-starts the engine in the background (vanguard/engine.py; `hq start/stop`); engine recovers runs left 'running' by a dead engine.
-- Step 4 (memory + chat: Codex librarian, Library screen, channels/DMs, Echo front desk, loop breaker): **next**.
+- Step 4: **done** 2026-12-16: Codex tidies memory (proposals → INDEX/topics/roles, archive; failed tidy backs off 1h), agents get their role lessons in briefs, chat (`hq say`, `hq chat`, Comms screen `c`; Echo answers by default, @name/DM picks an agent, real work → Rook), Library screen `m`, `hq memory [add|tidy]`. Only the user starts chats, so no agent chat loops. 36 tests.
+- Step 5 (Warden watchdog, Ledger screen, Mac notifications): **next**.
 
 ## Step 1 checklist (done = Nova takes a real ticket to a tested, merged change, no TUI)
 - [x] package skeleton `vanguard/`, `hq` CLI entry point
@@ -27,7 +28,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - [x] end-to-end check on a sandbox repo
 
 ## Next action
-Step 4 (design §4–5): Codex consolidates memory/proposals.jsonl into memory/INDEX.md + topics/ + roles/<agent>.md (supersede, provenance); Library screen (m); chat table → Comms screen (c) with @mentions waking a short agent run (Echo by default); loop breaker. Not yet tried for real: `hq ask` with the real Rook (plan run).
+Step 5 (design §6, §9): Warden = PreToolUse/tool-event checks in runner: same tool+input repeated N times → interrupt run; run over 2x role's usual turns/tokens → stop; per-day run cap. Ledger screen (l): tokens by agent/model/day, Pro window history from usage_snapshots. macOS notifications (osascript) on approvals/stuck/merges. Not yet tried for real: `hq ask` (real Rook), `hq say` (real Echo), a real Codex tidy.
 
 ## Notes / gotchas
 - Code: `vanguard/` (board, db, roster.toml, brief, guard, runner, gauge, switchboard, worktree, cli). Tests: `uv run pytest -q` (18 pass, fake runner, no tokens).

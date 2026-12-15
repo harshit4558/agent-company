@@ -7,7 +7,7 @@ import json
 import time
 from pathlib import Path
 
-from . import board, brief, gauge, paths, worktree
+from . import board, brief, chat, gauge, memory, paths, worktree
 from .board import Ticket
 from .db import event, tx
 from .roster import Agent, Roster
@@ -15,7 +15,7 @@ from .runner import Runner, RunOutcome
 
 MAX_ATTEMPTS = 3          # after this many failed attempts a ticket is blocked and lands in your box
 ESCALATE_AFTER = 2        # after this many, the ticket goes to the agent's escalation partner
-FINISH_KINDS = ("review", "qa")  # allowed while Gauge says "slow"
+FINISH_KINDS = ("review", "qa", "chat")  # allowed while Gauge says "slow" (chat: you're waiting)
 WRITE_KINDS = ("build", "qa")    # kinds that change code and go through check → review → merge
 
 import re as _re
@@ -95,6 +95,10 @@ class Switchboard:
             self._last_gauge_note = v.reason
         if v.level == "freeze":
             return []
+        if v.level == "go" and not self.running and memory.needs_tidy() and self.roster.agents.get("codex"):
+            projects = board.list_projects(self.conn)
+            if projects:
+                memory.queue_tidy(self.conn, projects[0].id)
         started = []
         for t in self._candidates():
             if len(self.running) >= self.concurrency:
@@ -117,6 +121,9 @@ class Switchboard:
         if t.kind == "review" and t.review_of:
             target = board.get_ticket(self.conn, t.review_of)
             branch, wt = target.branch, Path(target.worktree)
+        elif t.kind == "memory":
+            memory.ensure()
+            branch, wt = None, memory.root()      # Codex works inside the library only
         elif t.kind not in WRITE_KINDS:
             branch, wt = None, Path(project.path)  # planners/researchers read the project, change nothing
         elif t.worktree and Path(t.worktree).exists():
@@ -169,9 +176,21 @@ class Switchboard:
     async def _finish(self, t: Ticket, agent: Agent, o: RunOutcome) -> None:
         rep = o.report
         if rep is None:
+            if t.kind == "memory":  # don't retry a failed tidy in a loop; proposals wait for the next one
+                memory.finish(t.id, ok=False)
+                return board.set_state(self.conn, t.id, "failed", note=str(o.error)[:160])
+            if t.kind == "chat":
+                chat.reply(self.conn, t.id, "switchboard", f"{agent.name} couldn't answer ({o.error}).")
+                return board.set_state(self.conn, t.id, "failed", note=str(o.error))
             return self._send_back(t, agent, f"The run ended without a report ({o.error}).")
         if t.kind == "plan":
             return self._finish_plan(t, agent, rep)
+        if t.kind == "chat":
+            return self._finish_chat(t, agent, rep)
+        if t.kind == "memory":
+            memory.finish(t.id, ok=rep["outcome"] == "done")
+            return board.set_state(self.conn, t.id, "done" if rep["outcome"] == "done" else "failed",
+                                   actor=agent.id, note=rep["summary"][:160])
         for f in rep.get("follow_ups") or []:
             event(self.conn, "follow_up", agent.id, f, t.id)
         self._save_memory_proposals(t, agent, rep)
@@ -265,6 +284,17 @@ class Switchboard:
             board.update(self.conn, t.id, worktree=None)
             board.set_state(self.conn, t.id, "done", note=f"merged into {project.main_branch}")
 
+    def _finish_chat(self, t: Ticket, agent: Agent, rep: dict) -> None:
+        chat.reply(self.conn, t.id, agent.id, rep["summary"])
+        work = [f for f in rep.get("follow_ups") or [] if f.strip()]
+        if work:
+            pt = board.add_ticket(self.conn, t.project_id, f"Plan: {work[0][:60]}", "director", kind="plan",
+                                  goal=t.goal + "\n\n(" + agent.name + "'s note: " + "; ".join(work) + ")",
+                                  needs_review=False, actor=agent.id)
+            chat.post(self.conn, chat.channel_of(self.conn, t.id), "switchboard",
+                      f"Passed to Rook as #{pt.id}.", t.id)
+        board.set_state(self.conn, t.id, "done", actor=agent.id)
+
     def _finish_plan(self, t: Ticket, agent: Agent, plan: dict) -> None:
         if not plan["tickets"]:
             return self._ask_human(t, agent, plan.get("needs_from_human") or "Rook made no tickets: " + plan["summary"])
@@ -316,14 +346,9 @@ class Switchboard:
             event(self.conn, "approval", agent.id, f"#{t.id} needs you: {what[:160]}", t.id)
 
     def _save_memory_proposals(self, t: Ticket, agent: Agent, rep: dict) -> None:
-        props = rep.get("memory_proposals") or []
-        if not props:
-            return
-        f = paths.memory_dir() / "proposals.jsonl"
-        f.parent.mkdir(parents=True, exist_ok=True)
-        with f.open("a", encoding="utf-8") as fh:
-            for p in props:
-                fh.write(json.dumps({"ts": time.time(), "agent": agent.id, "ticket": t.id, "text": p}) + "\n")
+        for p in rep.get("memory_proposals") or []:
+            if p.strip():
+                memory.propose(p.strip(), agent.id, t.id)
 
     # ---------- loops ----------
 

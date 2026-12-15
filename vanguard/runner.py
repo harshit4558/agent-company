@@ -13,6 +13,8 @@ from typing import Callable, Protocol
 from . import guard, report
 from .roster import Agent, system_prompt
 
+READONLY_KINDS = ("chat", "plan", "review", "research")
+
 
 @dataclass
 class RunOutcome:
@@ -75,7 +77,8 @@ class SDKRunner:
         tools = agent.tools
 
         async def can_use_tool(tool_name, tool_input, _ctx):
-            d = guard.check(tool_name, tool_input, workdir=workdir, readonly=agent.readonly, allowed_tools=tools,
+            d = guard.check(tool_name, tool_input, workdir=workdir, readonly=agent.readonly or kind in READONLY_KINDS,
+                            allowed_tools=tools,
                             grants=grants)
             log.write("guard", tool=tool_name, allow=d.allow, reason=d.reason)
             if d.allow:

@@ -75,3 +75,11 @@ IdentScreen { align: center middle; background: #0B0420 85%; }
 /* ---------- board ---------- */
 
 #board-table { height: 1fr; }
+
+/* ---------- comms + library ---------- */
+#chans { width: 26; }
+#chat-col { width: 1fr; }
+#chat-log { height: 1fr; }
+#chat-input { border: heavy #FF2E97; background: #160833; color: #E8E0FF; }
+#lib-files { width: 34; }
+#lib-view { width: 1fr; }

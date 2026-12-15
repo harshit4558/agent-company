@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import board, paths, worktree
+from . import board, chat, memory, paths, worktree
 from .board import Project, Ticket
 
 MAX_MEMORY_CHARS = 6_000
@@ -48,6 +48,10 @@ How to plan:
 def build(conn, t: Ticket, project: Project, workdir: Path, roster=None) -> str:
     if t.kind == "plan":
         return _plan_brief(t, project, workdir, roster)
+    if t.kind == "memory":
+        return _memory_brief(conn, t)
+    if t.kind == "chat":
+        return _chat_brief(conn, t, project, workdir)
     out = [f"# Job #{t.id}: {t.title}", ""]
     if t.goal:
         out += ["## Goal", t.goal.strip(), ""]
@@ -80,10 +84,51 @@ def build(conn, t: Ticket, project: Project, workdir: Path, roster=None) -> str:
         out += ["## Earlier jobs this one builds on", deps, ""]
     if t.feedback:
         out += ["## Feedback on the last attempt (fix this)", t.feedback.strip(), ""]
+    notes = memory.role_notes(t.assignee) if t.assignee else ""
+    if notes:
+        out += ["## Your notes (lessons from your past jobs)", notes, ""]
     mem = _memory_index()
     if mem:
         out += ["## Company memory (index)", mem, ""]
     return "\n".join(out).rstrip() + "\n"
+
+
+def _memory_brief(conn, t: Ticket) -> str:
+    props = memory.take_for(t.id)
+    lines = [f"- {'TRUSTED (from the user)' if p.get('trusted') else 'from ' + p.get('agent', '?')}"
+             f"{' on ticket #' + str(p['ticket']) if p.get('ticket') else ''}: {p['text']}" for p in props]
+    topics = [f.name for f in (memory.root() / "topics").glob("*.md")]
+    roles = [f.name for f in (memory.root() / "roles").glob("*.md")]
+    out = [f"# Job #{t.id}: tidy the company memory", "",
+           f"Your work folder is the memory library: `{memory.root()}`.", "",
+           "## New proposals to file", *(lines or ["(none)"]), "",
+           "## Why work was sent back since your last tidy (turn into lessons in roles/<agent>.md)",
+           *(memory.lessons_feed(conn, memory.last_tidy()) or ["(nothing)"]), "",
+           "## What is in the library now",
+           f"topics/: {', '.join(sorted(topics)) or '(empty)'}", f"roles/: {', '.join(sorted(roles)) or '(empty)'}", "",
+           "## INDEX.md now", memory.index_file().read_text(encoding="utf-8")[:6000], "",
+           memory.LIBRARIAN_RULES, ""]
+    return "\n".join(out)
+
+
+def _chat_brief(conn, t: Ticket, project: Project, workdir: Path) -> str:
+    ch = chat.channel_of(conn, t.id)
+    history = chat.recent(conn, ch, limit=chat.HISTORY)
+    lines = [f"{m['sender']}: {m['text']}" for m in history]
+    out = [f"# Message for you in {ch}", "", "## The conversation so far (latest last)", *lines, "",
+           "## Context", f"Project `{project.name}` is at `{workdir}`.", ""]
+    board_lines = [f"- #{x.id} {x.state}: {x.title}" for x in board.list_tickets(conn)
+                   if x.state not in ("done", "cancelled") and x.kind != "chat"][:15]
+    if board_lines:
+        out += ["## The board right now", *board_lines, ""]
+    notes = memory.role_notes(t.assignee) if t.assignee else ""
+    if notes:
+        out += ["## Your notes", notes, ""]
+    mem = _memory_index()
+    if mem:
+        out += ["## Company memory (index)", mem, ""]
+    out += [chat.CHAT_RULES, ""]
+    return "\n".join(out)
 
 
 def _plan_brief(t: Ticket, project: Project, workdir: Path, roster) -> str:
