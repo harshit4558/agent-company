@@ -52,7 +52,7 @@ class TopBar(Static):
         r = data.usage(conn)
         t = Text()
         t.append(" ▓▒░ V A N G U A R D ░▒▓ ", style=f"bold {MAGENTA}")
-        t.append("  //grid  ", style=DIM)
+        t.append(f"  //{getattr(self.app, 'current_mode', None) or 'grid'}  ", style=DIM)
         t.append(f"node: {project_name}", style=CYAN)
         online = engine.running_pid()
         t.append("   ● ENGINE ONLINE" if online else "   ○ ENGINE OFFLINE (hq start)",
@@ -634,9 +634,9 @@ class LedgerScreen(Screen):
         yield Footer()
 
     def on_mount(self) -> None:
-        self.query_one("#by-agent", DataTable).add_columns("agent", "runs", "tokens", "share", "out", "avg turns", "errors")
+        self.query_one("#by-agent", DataTable).add_columns("agent", "runs", "tokens", "share", "out", "turns", "err")
         self.query_one("#by-model", DataTable).add_columns("model", "runs", "tokens", "cache hits", "out")
-        self.query_one("#top-tickets", DataTable).add_columns("#", "job", "runs", "tokens")
+        self.query_one("#top-tickets", DataTable).add_columns("#", "tokens", "runs", "job")
         self.refresh_all()
         self.set_interval(2.0, self.refresh_all)
 
@@ -673,7 +673,7 @@ class LedgerScreen(Screen):
         top = self.query_one("#top-tickets", DataTable)
         top.clear()
         for r in data.top_tickets(conn):
-            top.add_row(Text(str(r["id"]), style=DIM), r["title"][:40], str(r["runs"]), fmt_tokens(r["tokens"]))
+            top.add_row(Text(str(r["id"]), style=DIM), fmt_tokens(r["tokens"]), str(r["runs"]), r["title"][:60])
 
 
 # ---------------------------------------------------------------- ident files
