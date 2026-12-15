@@ -82,3 +82,12 @@ async def test_approvals_and_crew_screens(conn, crew, project):
         await pilot.press("r")
         await pilot.pause()
         assert isinstance(app.screen, CrewScreen)
+
+
+def test_live_log_shows_short_paths_and_plans():
+    from vanguard.tui.app import render_event
+    wd = "/var/folders/x/T/eval/shop"
+    tool = {"kind": "tool", "tool": "Read", "input": '{"file_path": "/private/var/folders/x/T/eval/shop/cart.py"}'}
+    assert "cart.py" in render_event(tool, wd).plain and "folders" not in render_event(tool, wd).plain
+    plan = {"kind": "end", "report": {"summary": "QA first, then fix", "tickets": [{}, {}]}}
+    assert render_event(plan).plain.startswith("✓ planned 2 tickets")

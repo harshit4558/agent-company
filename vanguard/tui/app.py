@@ -186,7 +186,9 @@ class GridScreen(Screen):
             return
         lines, self.log_offset = data.read_log(path, self.log_offset)
         for e in lines:
-            live.write(render_event(e))
+            if e.get("kind") == "start":
+                self.log_workdir = e.get("workdir")
+            live.write(render_event(e, getattr(self, "log_workdir", None)))
 
     def action_ident(self) -> None:
         table = self.query_one("#crew", DataTable)
@@ -204,7 +206,7 @@ class GridScreen(Screen):
         self.app.push_screen(IdentScreen(ev.row_key.value))
 
 
-def render_event(e: dict) -> Text:
+def render_event(e: dict, workdir: str | None = None) -> Text:
     k = e.get("kind")
     t = Text()
     if k == "start":
@@ -212,7 +214,7 @@ def render_event(e: dict) -> Text:
     elif k == "tool":
         t.append("⟩ ", style=MAGENTA)
         t.append(f"{e.get('tool', '').lower():<6} ", style=CYAN)
-        t.append(_tool_arg(e.get("input", "")))
+        t.append(_tool_arg(e.get("input", ""), workdir))
     elif k == "tool_result":
         out = (e.get("output") or "").strip().splitlines()
         t.append("  " + (out[-1][:100] if out else ""), style=RED if e.get("error") else DIM)
@@ -223,7 +225,11 @@ def render_event(e: dict) -> Text:
         t.append(f"⛔ blocked {e.get('tool')}: {e.get('reason', '')[:100]}", style=AMBER)
     elif k == "end":
         rep = e.get("report") or {}
-        if rep:
+        if rep and "tickets" in rep and "outcome" not in rep:  # a plan from Rook
+            n = len(rep.get("tickets") or [])
+            t.append(f"✓ planned {n} ticket{'s' if n != 1 else ''} ", style=f"bold {LIME}")
+            t.append(rep.get("summary", "")[:300])
+        elif rep:
             ok = rep.get("outcome") == "done"
             t.append(("✓ " if ok else "✗ ") + f"{rep.get('outcome')} ", style=f"bold {LIME if ok else RED}")
             if rep.get("verdict") not in (None, "N/A"):
@@ -235,7 +241,16 @@ def render_event(e: dict) -> Text:
     return t
 
 
-def _tool_arg(raw: str) -> str:
+def short_path(text: str, workdir: str | None) -> str:
+    """Show paths inside the agent's folder as project-relative (macOS adds /private to temp paths)."""
+    if not workdir:
+        return text
+    for root in {workdir.rstrip("/"), "/private" + workdir.rstrip("/"), workdir.rstrip("/").removeprefix("/private")}:
+        text = text.replace(root + "/", "").replace(root, ".")
+    return text
+
+
+def _tool_arg(raw: str, workdir: str | None = None) -> str:
     import json
     try:
         d = json.loads(raw)
@@ -244,7 +259,7 @@ def _tool_arg(raw: str) -> str:
     v = d.get("command") or d.get("file_path") or d.get("pattern") or d.get("path") or ""
     if isinstance(v, str) and "/worktrees/" in v:
         v = v.split("/worktrees/", 1)[1].split("/", 1)[-1]
-    return str(v)[:100]
+    return short_path(str(v), workdir)[:100]
 
 
 # ---------------------------------------------------------------- the Board
@@ -296,74 +311,6 @@ class BoardScreen(Screen):
                           tk.title[:70], Text(str(tk.attempts) if tk.attempts else "", style=AMBER), key=str(tk.id))
         if table.row_count:
             table.move_cursor(row=min(cursor, table.row_count - 1), animate=False)
-
-
-# ---------------------------------------------------------------- help + command palette
-
-HELP_KEYS = [
-    ("SCREENS", [("g", "Grid (home)"), ("b", "Board"), ("a", "Approvals"), ("r", "Crew (org chart)"),
-                 ("c", "Comms (chat)"), ("m", "Library (memory)"), ("l", "Ledger (usage)")]),
-    ("ANYWHERE", [("? ", "this help"), (": / ctrl+p", "command palette: ask Rook, talk, open an agent, jump"),
-                  ("p", "freeze / unfreeze the crew"), ("q", "close the UI (the crew keeps working)")]),
-    ("ON A LIST", [("↑ ↓", "move"), ("enter", "open (an agent's ident file, a channel…)"), ("esc", "back")]),
-    ("APPROVALS", [("y", "approve"), ("n", "reject (cancels the job)")]),
-    ("COMMS", [("type + enter", "send (@nova picks Nova; Echo answers otherwise)"), ("ctrl+n", "next channel")]),
-]
-
-
-class HelpScreen(ModalScreen):
-    BINDINGS = [Binding("escape", "dismiss", "close"), Binding("question_mark", "dismiss", "close"),
-                Binding("q", "dismiss", "close")]
-
-    def compose(self) -> ComposeResult:
-        t = Text()
-        t.append("▓▒░ V A N G U A R D ░▒▓\n", style=f"bold {MAGENTA}")
-        t.append("an AI company in your terminal\n\n", style=DIM)
-        for section, rows in HELP_KEYS:
-            t.append(f"◢ {section}\n", style=f"bold {CYAN}")
-            for k, what in rows:
-                t.append(f"   {k:<14}", style=f"bold {AMBER}")
-                t.append(f"{what}\n")
-            t.append("\n")
-        t.append("From any terminal: hq help · hq ask \"...\" · hq say \"...\" · hq stop", style=DIM)
-        with Vertical(id="ident"):
-            yield Static(t)
-
-
-class CrewCommands(Provider):
-    """Ctrl+P / ':' commands: jump to screens, open agents, freeze, and type a request for Rook or the crew."""
-
-    def _static(self):
-        app = self.app
-        yield ("Go to Grid", lambda: app.switch_mode("grid"), "home screen")
-        yield ("Go to Board", lambda: app.switch_mode("board"), "all tickets")
-        yield ("Go to Approvals", lambda: app.switch_mode("approvals"), "what needs you")
-        yield ("Go to Crew", lambda: app.switch_mode("crew"), "org chart")
-        yield ("Go to Comms", lambda: app.switch_mode("comms"), "chat with the crew")
-        yield ("Go to Library", lambda: app.switch_mode("library"), "company memory")
-        yield ("Go to Ledger", lambda: app.switch_mode("ledger"), "usage")
-        yield ("Freeze / unfreeze the crew", app.action_toggle_freeze, "stop or allow new runs")
-        yield ("Help", lambda: app.push_screen(HelpScreen()), "all keys")
-        for a in app.crew.agents.values():
-            yield (f"Open {a.name}'s ident file", lambda a=a: app.push_screen(IdentScreen(a.id)),
-                   f"{a.emblem} {a.title}")
-
-    async def discover(self) -> Hits:
-        for name, fn, help_ in self._static():
-            yield DiscoveryHit(name, fn, help=help_)
-
-    async def search(self, query: str) -> Hits:
-        matcher = self.matcher(query)
-        for name, fn, help_ in self._static():
-            score = matcher.match(name)
-            if score > 0:
-                yield Hit(score, matcher.highlight(name), fn, help=help_)
-        q = query.strip()
-        if len(q) > 3:
-            yield Hit(0.5, Text.assemble(("Ask Rook to plan: ", f"bold {MAGENTA}"), q),
-                      lambda q=q: self.app.ask_rook(q), help="becomes tickets on the board")
-            yield Hit(0.4, Text.assemble(("Say to the crew: ", f"bold {CYAN}"), q),
-                      lambda q=q: self.app.say(q), help="Echo answers (or whoever you @mention)")
 
 
 # ---------------------------------------------------------------- approvals

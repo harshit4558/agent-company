@@ -24,7 +24,7 @@ Screen {
     border: heavy #FF2E97;
 }
 
-#crew { width: 34; }
+#crew { width: 34; overflow-x: hidden; }
 #live { width: 1fr; }
 #side { width: 30; }
 #board-counts { height: 1fr; }
