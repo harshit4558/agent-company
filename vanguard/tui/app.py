@@ -13,6 +13,7 @@ from rich.text import Text
 from textual import on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.command import DiscoveryHit, Hit, Hits, Provider
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Footer, Input, Markdown, RichLog, Sparkline, Static, Tree
@@ -295,6 +296,74 @@ class BoardScreen(Screen):
                           tk.title[:70], Text(str(tk.attempts) if tk.attempts else "", style=AMBER), key=str(tk.id))
         if table.row_count:
             table.move_cursor(row=min(cursor, table.row_count - 1), animate=False)
+
+
+# ---------------------------------------------------------------- help + command palette
+
+HELP_KEYS = [
+    ("SCREENS", [("g", "Grid (home)"), ("b", "Board"), ("a", "Approvals"), ("r", "Crew (org chart)"),
+                 ("c", "Comms (chat)"), ("m", "Library (memory)"), ("l", "Ledger (usage)")]),
+    ("ANYWHERE", [("? ", "this help"), (": / ctrl+p", "command palette: ask Rook, talk, open an agent, jump"),
+                  ("p", "freeze / unfreeze the crew"), ("q", "close the UI (the crew keeps working)")]),
+    ("ON A LIST", [("↑ ↓", "move"), ("enter", "open (an agent's ident file, a channel…)"), ("esc", "back")]),
+    ("APPROVALS", [("y", "approve"), ("n", "reject (cancels the job)")]),
+    ("COMMS", [("type + enter", "send (@nova picks Nova; Echo answers otherwise)"), ("ctrl+n", "next channel")]),
+]
+
+
+class HelpScreen(ModalScreen):
+    BINDINGS = [Binding("escape", "dismiss", "close"), Binding("question_mark", "dismiss", "close"),
+                Binding("q", "dismiss", "close")]
+
+    def compose(self) -> ComposeResult:
+        t = Text()
+        t.append("▓▒░ V A N G U A R D ░▒▓\n", style=f"bold {MAGENTA}")
+        t.append("an AI company in your terminal\n\n", style=DIM)
+        for section, rows in HELP_KEYS:
+            t.append(f"◢ {section}\n", style=f"bold {CYAN}")
+            for k, what in rows:
+                t.append(f"   {k:<14}", style=f"bold {AMBER}")
+                t.append(f"{what}\n")
+            t.append("\n")
+        t.append("From any terminal: hq help · hq ask \"...\" · hq say \"...\" · hq stop", style=DIM)
+        with Vertical(id="ident"):
+            yield Static(t)
+
+
+class CrewCommands(Provider):
+    """Ctrl+P / ':' commands: jump to screens, open agents, freeze, and type a request for Rook or the crew."""
+
+    def _static(self):
+        app = self.app
+        yield ("Go to Grid", lambda: app.switch_mode("grid"), "home screen")
+        yield ("Go to Board", lambda: app.switch_mode("board"), "all tickets")
+        yield ("Go to Approvals", lambda: app.switch_mode("approvals"), "what needs you")
+        yield ("Go to Crew", lambda: app.switch_mode("crew"), "org chart")
+        yield ("Go to Comms", lambda: app.switch_mode("comms"), "chat with the crew")
+        yield ("Go to Library", lambda: app.switch_mode("library"), "company memory")
+        yield ("Go to Ledger", lambda: app.switch_mode("ledger"), "usage")
+        yield ("Freeze / unfreeze the crew", app.action_toggle_freeze, "stop or allow new runs")
+        yield ("Help", lambda: app.push_screen(HelpScreen()), "all keys")
+        for a in app.crew.agents.values():
+            yield (f"Open {a.name}'s ident file", lambda a=a: app.push_screen(IdentScreen(a.id)),
+                   f"{a.emblem} {a.title}")
+
+    async def discover(self) -> Hits:
+        for name, fn, help_ in self._static():
+            yield DiscoveryHit(name, fn, help=help_)
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        for name, fn, help_ in self._static():
+            score = matcher.match(name)
+            if score > 0:
+                yield Hit(score, matcher.highlight(name), fn, help=help_)
+        q = query.strip()
+        if len(q) > 3:
+            yield Hit(0.5, Text.assemble(("Ask Rook to plan: ", f"bold {MAGENTA}"), q),
+                      lambda q=q: self.app.ask_rook(q), help="becomes tickets on the board")
+            yield Hit(0.4, Text.assemble(("Say to the crew: ", f"bold {CYAN}"), q),
+                      lambda q=q: self.app.say(q), help="Echo answers (or whoever you @mention)")
 
 
 # ---------------------------------------------------------------- approvals
@@ -786,20 +855,112 @@ def ident_code(agent_id: str) -> str:
     return f"0x{s[:2].replace('O', '0')}-{s[2:5].replace('O', '0')}"
 
 
+# ---------------------------------------------------------------- help + command palette
+
+HELP_KEYS = [
+    ("SCREENS", [("g", "Grid (home)"), ("b", "Board"), ("a", "Approvals"), ("r", "Crew (org chart)"),
+                 ("c", "Comms (chat)"), ("m", "Library (memory)"), ("l", "Ledger (usage)")]),
+    ("ANYWHERE", [("? ", "this help"), (": / ctrl+p", "command palette: ask Rook, talk, open an agent, jump"),
+                  ("p", "freeze / unfreeze the crew"), ("q", "close the UI (the crew keeps working)")]),
+    ("ON A LIST", [("↑ ↓", "move"), ("enter", "open (an agent's ident file, a channel…)"), ("esc", "back")]),
+    ("APPROVALS", [("y", "approve"), ("n", "reject (cancels the job)")]),
+    ("COMMS", [("type + enter", "send (@nova picks Nova; Echo answers otherwise)"), ("ctrl+n", "next channel")]),
+]
+
+
+class HelpScreen(ModalScreen):
+    BINDINGS = [Binding("escape", "dismiss", "close"), Binding("question_mark", "dismiss", "close"),
+                Binding("q", "dismiss", "close")]
+
+    def compose(self) -> ComposeResult:
+        t = Text()
+        t.append("▓▒░ V A N G U A R D ░▒▓\n", style=f"bold {MAGENTA}")
+        t.append("an AI company in your terminal\n\n", style=DIM)
+        for section, rows in HELP_KEYS:
+            t.append(f"◢ {section}\n", style=f"bold {CYAN}")
+            for k, what in rows:
+                t.append(f"   {k:<14}", style=f"bold {AMBER}")
+                t.append(f"{what}\n")
+            t.append("\n")
+        t.append("From any terminal: hq help · hq ask \"...\" · hq say \"...\" · hq stop", style=DIM)
+        with Vertical(id="ident"):
+            yield Static(t)
+
+
+class CrewCommands(Provider):
+    """Ctrl+P / ':' commands: jump to screens, open agents, freeze, and type a request for Rook or the crew."""
+
+    def _static(self):
+        app = self.app
+        yield ("Go to Grid", lambda: app.switch_mode("grid"), "home screen")
+        yield ("Go to Board", lambda: app.switch_mode("board"), "all tickets")
+        yield ("Go to Approvals", lambda: app.switch_mode("approvals"), "what needs you")
+        yield ("Go to Crew", lambda: app.switch_mode("crew"), "org chart")
+        yield ("Go to Comms", lambda: app.switch_mode("comms"), "chat with the crew")
+        yield ("Go to Library", lambda: app.switch_mode("library"), "company memory")
+        yield ("Go to Ledger", lambda: app.switch_mode("ledger"), "usage")
+        yield ("Freeze / unfreeze the crew", app.action_toggle_freeze, "stop or allow new runs")
+        yield ("Help", lambda: app.push_screen(HelpScreen()), "all keys")
+        for a in app.crew.agents.values():
+            yield (f"Open {a.name}'s ident file", lambda a=a: app.push_screen(IdentScreen(a.id)),
+                   f"{a.emblem} {a.title}")
+
+    async def discover(self) -> Hits:
+        for name, fn, help_ in self._static():
+            yield DiscoveryHit(name, fn, help=help_)
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        for name, fn, help_ in self._static():
+            score = matcher.match(name)
+            if score > 0:
+                yield Hit(score, matcher.highlight(name), fn, help=help_)
+        q = query.strip()
+        if len(q) > 3:
+            yield Hit(0.5, Text.assemble(("Ask Rook to plan: ", f"bold {MAGENTA}"), q),
+                      lambda q=q: self.app.ask_rook(q), help="becomes tickets on the board")
+            yield Hit(0.4, Text.assemble(("Say to the crew: ", f"bold {CYAN}"), q),
+                      lambda q=q: self.app.say(q), help="Echo answers (or whoever you @mention)")
+
+
 # ---------------------------------------------------------------- app
 
 class VanguardApp(App):
     TITLE = "Vanguard"
     CSS_PATH = "theme.tcss"
+    COMMANDS = App.COMMANDS | {CrewCommands}
     MODES = {"grid": GridScreen, "board": BoardScreen, "approvals": ApprovalsScreen, "crew": CrewScreen,
              "comms": CommsScreen, "library": LibraryScreen, "ledger": LedgerScreen}
     DEFAULT_MODE = "grid"
-    BINDINGS = [Binding("ctrl+c", "quit", "quit", show=False)]
+    BINDINGS = [Binding("ctrl+c", "quit", "quit", show=False),
+                Binding("question_mark", "help", "help"),
+                Binding("colon", "command_palette", "commands", show=False)]
 
     def __init__(self, conn=None, crew=None):
         super().__init__()
         self.conn = conn or db.connect()
         self.crew = crew or roster.load()
+
+    def action_help(self) -> None:
+        if not isinstance(self.screen, HelpScreen):
+            self.push_screen(HelpScreen())
+
+    def ask_rook(self, request: str) -> None:
+        projects = board.list_projects(self.conn)
+        if not projects:
+            self.notify("Add a project first: hq project add <folder>", severity="error")
+            return
+        t = board.add_ticket(self.conn, projects[0], f"Plan: {request[:60]}", "director", kind="plan",
+                             goal=request, needs_review=False)
+        self.notify(f"#{t.id}: Rook will plan it.", title="⌁ SENT TO ROOK")
+
+    def say(self, text: str) -> None:
+        try:
+            t = chat.user_says(self.conn, self.crew, text)
+        except ValueError as e:
+            self.notify(str(e), severity="error")
+            return
+        self.notify(f"{self.crew.get(t.assignee).name} will answer in Comms (c).", title="⌁ SENT")
 
     def action_toggle_freeze(self) -> None:
         f = paths.paused_flag()

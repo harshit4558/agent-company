@@ -258,6 +258,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
     sub.add_parser("approvals", help="what needs you").set_defaults(fn=cmd_approvals)
+    ev = sub.add_parser("eval", help="the 20-task real test (uses REAL usage)")
+    ev.add_argument("-n", type=int, help="only the first N tasks")
+    ev.add_argument("--only", action="append", help="task id (repeatable)")
+    ev.add_argument("--model", help="force one model for every agent, e.g. haiku")
+    ev.add_argument("--out")
+    ev.add_argument("--stop-at", type=float, default=0.85, help="stop when the 5-hour window passes this")
+    ev.add_argument("--task-seconds", type=float, default=900)
+    ev.set_defaults(fn=lambda a: __import__("vanguard.eval", fromlist=["cli"]).cli(a))
     sy = sub.add_parser("say", help="talk to the crew (@name to pick someone; Echo answers otherwise)")
     sy.add_argument("text", nargs="+")
     sy.add_argument("--to", help="DM one agent, e.g. --to nova")
@@ -319,6 +327,9 @@ CHEATSHEET = [
         ("hq approvals", "what needs your OK"),
         ("hq approve <id> [--note ...] [--allow \"cmd\"]", "say yes (optionally allow one exact command)"),
         ("hq reject <id> [--note ...]", "say no (with a note, it tries another way)"),
+    ]),
+    ("TEST THE COMPANY", [
+        ("hq eval [-n 5] [--model haiku]", "20 tiny real projects; uses REAL usage"),
     ]),
     ("CONTROL", [
         ("hq status", "one-screen summary: usage window, board, recent events"),
