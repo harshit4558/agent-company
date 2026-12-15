@@ -1,0 +1,206 @@
+"""`hq`: the Vanguard command line. (The terminal UI arrives in Step 2; this is the engine's control panel.)"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import datetime as dt
+import fcntl
+import os
+import sys
+
+from . import board, db, gauge, paths, roster
+from .runner import SDKRunner
+from .switchboard import Switchboard
+
+
+def _conn():
+    return db.connect()
+
+
+def cmd_init(a) -> None:
+    paths.ensure()
+    db.connect().close()
+    print(f"Vanguard home ready at {paths.home()}")
+
+
+def cmd_project_add(a) -> None:
+    conn = _conn()
+    p = board.add_project(conn, a.path, name=a.name, check_cmd=a.check, main_branch=a.main)
+    print(f"Project {p.name}: {p.path} (main branch {p.main_branch}, check {p.check_cmd or '-'})")
+
+
+def cmd_project_list(a) -> None:
+    for p in board.list_projects(_conn()):
+        print(f"{p.name:<20} {p.path}  [{p.main_branch}]  check: {p.check_cmd or '-'}")
+
+
+def cmd_ticket_add(a) -> None:
+    conn = _conn()
+    project = board.get_project(conn, a.project) if a.project else _only_project(conn)
+    t = board.add_ticket(conn, project, a.title, a.role, goal=a.goal or "", done_when=a.done_when or "",
+                         kind=a.kind, check_cmd=a.check, priority=a.priority, after=a.after or None,
+                         assignee=a.agent, needs_review=not a.no_review,
+                         write_scope=a.scope.split(",") if a.scope else None)
+    print(f"#{t.id} {t.title} [{t.role}] ready")
+
+
+def _only_project(conn):
+    ps = board.list_projects(conn)
+    if len(ps) != 1:
+        sys.exit("Say which project with --project (there are %d)." % len(ps))
+    return ps[0]
+
+
+def cmd_ticket_list(a) -> None:
+    conn = _conn()
+    for t in board.list_tickets(conn):
+        if not a.all and t.state in ("done", "cancelled"):
+            continue
+        who = t.assignee or t.role
+        print(f"#{t.id:<4} {t.state:<15} {t.kind:<7} {who:<10} {t.title}" + (f"  (attempts {t.attempts})" if t.attempts else ""))
+
+
+def cmd_ticket_show(a) -> None:
+    conn = _conn()
+    t = board.get_ticket(conn, a.id)
+    print(f"#{t.id} {t.title}\n  state {t.state} · kind {t.kind} · role {t.role} · agent {t.assignee or '-'}"
+          f" · attempts {t.attempts}\n  branch {t.branch or '-'}\n  worktree {t.worktree or '-'}")
+    for label, val in (("goal", t.goal), ("done when", t.done_when), ("check", t.check_cmd), ("feedback", t.feedback)):
+        if val:
+            print(f"  {label}: {val}")
+    for r in conn.execute("SELECT * FROM runs WHERE ticket_id=? ORDER BY id", (t.id,)):
+        tok = (r["input_tokens"] or 0) + (r["cache_write"] or 0) + (r["cache_read"] or 0)
+        print(f"  run {r['id']}: {r['agent_id']} {r['status']} turns={r['turns']} in≈{tok} out={r['output_tokens']}"
+              + (f" error={r['error']}" if r["error"] else ""))
+    rep = board.last_report(conn, t.id)
+    if rep:
+        print(f"  last report: {rep['outcome']} / {rep['verdict']}: {rep['summary']}")
+
+
+def cmd_status(a) -> None:
+    conn = _conn()
+    counts = {s: 0 for s in board.STATES}
+    for t in board.list_tickets(conn):
+        counts[t.state] += 1
+    v = gauge.verdict(conn)
+    r = gauge.latest(conn)
+    print("▓▒░ V A N G U A R D ░▒▓")
+    if paths.paused_flag().exists():
+        print("FROZEN (hq resume to continue)")
+    if r and r.five_hour is not None:
+        resets = dt.datetime.fromtimestamp(r.five_hour_resets).strftime("%H:%M") if r.five_hour_resets else "?"
+        print(f"Pro window {r.five_hour:.0%} (resets {resets}) · week {r.seven_day or 0:.0%} · Gauge: {v.level}")
+    else:
+        print(f"Gauge: {v.level} ({v.reason})")
+    print("Board: " + "  ".join(f"{s} {n}" for s, n in counts.items() if n))
+    pending = conn.execute("SELECT COUNT(*) FROM approvals WHERE state='pending'").fetchone()[0]
+    if pending:
+        print(f"⚠ {pending} item(s) need you: hq approvals")
+    print("Recent:")
+    for e in conn.execute("SELECT * FROM events ORDER BY id DESC LIMIT 8").fetchall()[::-1]:
+        print(f"  {dt.datetime.fromtimestamp(e['ts']).strftime('%H:%M')} {e['actor']:<11} {e['text'][:100]}")
+
+
+def cmd_roster(a) -> None:
+    r = roster.load()
+    for ag in r.agents.values():
+        print(f" {ag.emblem} {ag.name:<8} {ag.handle:<13} {ag.model:<7} {ag.role:<10} \"{ag.line}\"")
+    for d in r.daemons.values():
+        print(f" {d.emblem} {d.name:<12} {d.handle:<9} code    \"{d.line}\"")
+
+
+def cmd_approvals(a) -> None:
+    conn = _conn()
+    rows = conn.execute("SELECT * FROM approvals WHERE state='pending' ORDER BY id").fetchall()
+    if not rows:
+        print("Nothing needs you.")
+    for r in rows:
+        print(f"[{r['id']}] ticket #{r['ticket_id']} from {r['asked_by']}:\n    {r['what']}")
+
+
+def cmd_engine(a) -> None:
+    paths.ensure()
+    lock = open(paths.engine_lock(), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("The engine is already running.")
+    lock.write(str(os.getpid()))
+    lock.flush()
+    sb = Switchboard(_conn(), roster.load(), SDKRunner(model_override=a.model), concurrency=a.concurrency)
+    print(f"Switchboard online · {a.concurrency} agent(s) at once" + (" · until idle" if a.once else ""))
+    try:
+        asyncio.run(sb.run_until_idle() if a.once else sb.run_forever())
+    except KeyboardInterrupt:
+        print("Switchboard offline.")
+
+
+def cmd_pause(a) -> None:
+    paths.ensure()
+    paths.paused_flag().touch()
+    print("Frozen: no new agent runs will start. (Running ones finish.)")
+
+
+def cmd_resume(a) -> None:
+    paths.paused_flag().unlink(missing_ok=True)
+    print("Resumed.")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="hq", description="Vanguard: an AI company in your terminal")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("init", help="create the company's home folder").set_defaults(fn=cmd_init)
+
+    pr = sub.add_parser("project", help="projects the company works on").add_subparsers(dest="sub", required=True)
+    pa = pr.add_parser("add")
+    pa.add_argument("path")
+    pa.add_argument("--name")
+    pa.add_argument("--check", help="default check command, e.g. 'uv run pytest -q'")
+    pa.add_argument("--main", help="main branch (default: the branch checked out now)")
+    pa.set_defaults(fn=cmd_project_add)
+    pr.add_parser("list").set_defaults(fn=cmd_project_list)
+
+    tk = sub.add_parser("ticket", help="the board").add_subparsers(dest="sub", required=True)
+    ta = tk.add_parser("add")
+    ta.add_argument("title")
+    ta.add_argument("--goal")
+    ta.add_argument("--done-when")
+    ta.add_argument("--role", default="engineer")
+    ta.add_argument("--agent", help="pin to one agent id")
+    ta.add_argument("--kind", default="build")
+    ta.add_argument("--check")
+    ta.add_argument("--project")
+    ta.add_argument("--priority", type=int, default=0)
+    ta.add_argument("--after", type=int, action="append")
+    ta.add_argument("--scope", help="comma-separated paths this ticket may change")
+    ta.add_argument("--no-review", action="store_true")
+    ta.set_defaults(fn=cmd_ticket_add)
+    tl = tk.add_parser("list")
+    tl.add_argument("--all", action="store_true")
+    tl.set_defaults(fn=cmd_ticket_list)
+    ts = tk.add_parser("show")
+    ts.add_argument("id", type=int)
+    ts.set_defaults(fn=cmd_ticket_show)
+
+    sub.add_parser("status").set_defaults(fn=cmd_status)
+    sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
+    sub.add_parser("approvals").set_defaults(fn=cmd_approvals)
+    en = sub.add_parser("engine", help="run Switchboard")
+    en.add_argument("--once", action="store_true", help="stop when there is nothing left to do")
+    en.add_argument("--concurrency", type=int, default=1)
+    en.add_argument("--model", help="force one model for every agent (e.g. haiku for cheap tests)")
+    en.set_defaults(fn=cmd_engine)
+    sub.add_parser("pause", help="freeze: start no new runs").set_defaults(fn=cmd_pause)
+    sub.add_parser("resume").set_defaults(fn=cmd_resume)
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    a = build_parser().parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
