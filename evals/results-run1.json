@@ -1,0 +1,328 @@
+{
+  "model_override": null,
+  "results": [
+    {
+      "id": "discount",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 44,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 58533,
+      "tokens_out": 1664,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.86
+    },
+    {
+      "id": "average-empty",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 23,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 58309,
+      "tokens_out": 1427,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.86
+    },
+    {
+      "id": "fizzbuzz",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 26,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 70905,
+      "tokens_out": 1620,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.87
+    },
+    {
+      "id": "palindrome",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 30,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 12,
+      "tokens_in": 82316,
+      "tokens_out": 2244,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.88
+    },
+    {
+      "id": "slugify",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 29,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 11,
+      "tokens_in": 82164,
+      "tokens_out": 2082,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.89
+    },
+    {
+      "id": "word-count",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 27,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 11,
+      "tokens_in": 81077,
+      "tokens_out": 1793,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.89
+    },
+    {
+      "id": "celsius",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 23,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 58480,
+      "tokens_out": 1447,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.9
+    },
+    {
+      "id": "clamp",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 25,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 10,
+      "tokens_in": 81133,
+      "tokens_out": 1673,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.91
+    },
+    {
+      "id": "dedupe",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 24,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 58494,
+      "tokens_out": 1495,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.91
+    },
+    {
+      "id": "parse-kv",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 28,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 10,
+      "tokens_in": 82158,
+      "tokens_out": 1950,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.92
+    },
+    {
+      "id": "chunk",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 21,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 8,
+      "tokens_in": 47804,
+      "tokens_out": 1448,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.92
+    },
+    {
+      "id": "roman",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 32,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 12,
+      "tokens_in": 95526,
+      "tokens_out": 2521,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.93
+    },
+    {
+      "id": "flatten",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 26,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 59043,
+      "tokens_out": 1823,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.94
+    },
+    {
+      "id": "safe-div",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 24,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 10,
+      "tokens_in": 66913,
+      "tokens_out": 1504,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.94
+    },
+    {
+      "id": "deep-merge",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 32,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 11,
+      "tokens_in": 83102,
+      "tokens_out": 2414,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.95
+    },
+    {
+      "id": "vowels",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 22,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 9,
+      "tokens_in": 58592,
+      "tokens_out": 1433,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.96
+    },
+    {
+      "id": "title-case",
+      "mode": "ticket",
+      "passed": true,
+      "seconds": 41,
+      "runs": 2,
+      "agents": [
+        "nova",
+        "prism"
+      ],
+      "turns": 12,
+      "tokens_in": 94378,
+      "tokens_out": 3338,
+      "states": [
+        "done",
+        "done"
+      ],
+      "window_after": 0.97
+    }
+  ]
+}
