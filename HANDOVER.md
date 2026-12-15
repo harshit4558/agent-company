@@ -10,6 +10,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - Step 1 (engine): **done** 2026-12-16 (see docs/step1-results.md).
 - Step 2 (TUI): **done** 2026-12-16: Grid, Board, ident files, decrypt effect, freeze key; 21 tests pass.
 - Step 3: **done** 2026-12-16: `hq ask` → Rook plans tickets (test-first), security diffs also go to Wraith, every reviewer must ACCEPT, approvals (`hq approve/reject`, `--allow` exact commands), Approvals + Crew screens, `hq help` cheat sheet. `hq` installed globally via `uv tool install --editable`. 29 tests.
+- One command: plain `hq` auto-starts the engine in the background (vanguard/engine.py; `hq start/stop`); engine recovers runs left 'running' by a dead engine.
 - Step 4 (memory + chat: Codex librarian, Library screen, channels/DMs, Echo front desk, loop breaker): **next**.
 
 ## Step 1 checklist (done = Nova takes a real ticket to a tested, merged change, no TUI)

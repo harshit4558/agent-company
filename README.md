@@ -15,8 +15,8 @@ Then:
 hq init
 hq project add ~/my-repo --check "python3 -m pytest -q"
 hq ticket add "Fix the discount bug" --goal "..." --done-when "tests pass"
-hq engine            # Switchboard: runs agents on the board (Ctrl-C to stop)
-hq                   # the terminal UI: Grid (home), b = Board, Enter = ident file, p = freeze
+hq                   # starts the engine in the background + opens the UI (q closes the UI, work continues)
+hq stop              # turns the engine off
 ```
 
 Other commands: `hq status`, `hq roster`, `hq ticket list|show`, `hq approvals`, `hq pause|resume`.

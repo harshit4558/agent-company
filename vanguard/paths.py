@@ -38,3 +38,7 @@ def ensure() -> Path:
     for d in (home(), runs_dir(), worktrees_dir(), memory_dir()):
         d.mkdir(parents=True, exist_ok=True)
     return home()
+
+
+def engine_log() -> Path:
+    return home() / "engine.log"

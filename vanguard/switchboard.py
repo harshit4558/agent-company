@@ -39,6 +39,20 @@ class Switchboard:
         self.running: dict[int, asyncio.Task] = {}
         self.busy: dict[str, int] = {}  # agent id -> ticket id
         self._last_gauge_note: str | None = None
+        self.recover()
+
+    def recover(self) -> int:
+        """A previous engine stopped mid-run: mark those runs stopped and put their tickets back."""
+        stale = self.conn.execute("SELECT id, ticket_id FROM runs WHERE status='running'").fetchall()
+        for r in stale:
+            self.conn.execute("UPDATE runs SET status='stopped', ended_at=?, error='engine stopped' WHERE id=?",
+                              (time.time(), r["id"]))
+            t = board.get_ticket(self.conn, r["ticket_id"])
+            if t.state == "running":
+                board.update(self.conn, t.id, state="ready",
+                             feedback=(t.feedback or "") + "\n(The last run was interrupted. Start again from the brief.)")
+                event(self.conn, "recover", "switchboard", f"#{t.id} back to ready (engine restarted)", t.id)
+        return len(stale)
 
     # ---------- choosing ----------
 

@@ -17,7 +17,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Footer, RichLog, Sparkline, Static, Tree
 
-from .. import board, db, paths, roster
+from .. import board, db, engine, paths, roster
 from . import data
 
 MAGENTA, CYAN, LIME, VIOLET, DIM, AMBER, RED = "#FF2E97", "#00F0FF", "#C6FF00", "#3A1F5D", "#9D8FC4", "#FFB000", "#FF3B5C"
@@ -53,6 +53,9 @@ class TopBar(Static):
         t.append(" ▓▒░ V A N G U A R D ░▒▓ ", style=f"bold {MAGENTA}")
         t.append("  //grid  ", style=DIM)
         t.append(f"node: {project_name}", style=CYAN)
+        online = engine.running_pid()
+        t.append("   ● ENGINE ONLINE" if online else "   ○ ENGINE OFFLINE (hq start)",
+                 style=f"bold {LIME}" if online else f"bold {RED}")
         t.append(f"    ⌁ {dt.datetime.now():%H:%M:%S}\n", style=DIM)
         t.append(" PRO WINDOW ", style=f"bold {CYAN}")
         if r and r.five_hour is not None:

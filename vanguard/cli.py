@@ -9,7 +9,9 @@ import fcntl
 import os
 import sys
 
-from . import board, db, gauge, paths, roster
+import signal
+
+from . import board, db, engine, gauge, paths, roster
 from .runner import SDKRunner
 from .switchboard import Switchboard
 
@@ -86,6 +88,8 @@ def cmd_status(a) -> None:
     v = gauge.verdict(conn)
     r = gauge.latest(conn)
     print("▓▒░ V A N G U A R D ░▒▓")
+    pid = engine.running_pid()
+    print(f"Engine: {'ONLINE (pid %s)' % pid if pid else 'OFFLINE (hq start)'}")
     if paths.paused_flag().exists():
         print("FROZEN (hq resume to continue)")
     if r and r.five_hour is not None:
@@ -137,15 +141,18 @@ def cmd_approvals(a) -> None:
 
 def cmd_engine(a) -> None:
     paths.ensure()
-    lock = open(paths.engine_lock(), "w")
+    lock = open(paths.engine_lock(), "a+")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         sys.exit("The engine is already running.")
+    lock.seek(0)
+    lock.truncate()
     lock.write(str(os.getpid()))
     lock.flush()
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     sb = Switchboard(_conn(), roster.load(), SDKRunner(model_override=a.model), concurrency=a.concurrency)
-    print(f"Switchboard online · {a.concurrency} agent(s) at once" + (" · until idle" if a.once else ""))
+    print(f"Switchboard online · {a.concurrency} agent(s) at once" + (" · until idle" if a.once else ""), flush=True)
     try:
         asyncio.run(sb.run_until_idle() if a.once else sb.run_forever())
     except KeyboardInterrupt:
@@ -167,6 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="hq", description="Vanguard: an AI company in your terminal. "
                                 "Run `hq help` for the cheat sheet.")
     p.add_argument("--fx", choices=("on", "low"), default="on", help="glitch effects in the TUI")
+    p.add_argument("--no-engine", action="store_true", help="open the UI without starting the engine")
     sub = p.add_subparsers(dest="cmd")
 
     sub.add_parser("init", help="create the company's home folder").set_defaults(fn=cmd_init)
@@ -204,6 +212,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("tui", help="open the terminal UI (same as plain `hq`)").set_defaults(fn=cmd_tui)
     sub.add_parser("help", help="the cheat sheet").set_defaults(fn=cmd_help)
+    st = sub.add_parser("start", help="start the engine in the background")
+    st.add_argument("--concurrency", type=int, default=1)
+    st.set_defaults(fn=cmd_start)
+    sub.add_parser("stop", help="stop the background engine").set_defaults(fn=cmd_stop)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
     sub.add_parser("approvals", help="what needs you").set_defaults(fn=cmd_approvals)
@@ -231,9 +243,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 CHEATSHEET = [
     ("START", [
-        ("hq", "open the terminal UI (the Grid)"),
-        ("hq engine", "start Switchboard: agents pick up tickets (Ctrl-C stops it)"),
-        ("hq engine --once", "work until the board is empty, then stop"),
+        ("hq", "THE one command: starts the engine in the background + opens the UI"),
+        ("hq stop", "turn the engine off (closing the UI does NOT stop work)"),
+        ("hq start", "start the engine without the UI"),
         ("hq init", "first-time setup (creates ~/.vanguard)"),
     ]),
     ("PROJECTS", [
@@ -276,11 +288,27 @@ def cmd_help(a) -> None:
         for cmd, what in rows:
             print(f"  {C}{cmd:<52}{R}{D}{what}{R}")
         print()
-    print(f"{D}Typical day:  hq engine   (in one terminal)   ·   hq   (in another)   ·   hq ask \"...\"{R}")
+    print(f"{D}Typical day:  hq   ·   hq ask \"...\" (from any terminal)   ·   q closes the UI, the crew keeps working{R}")
+
+
+def cmd_start(a) -> None:
+    started, pid = engine.start(concurrency=getattr(a, "concurrency", 1) or 1)
+    if started:
+        print(f"⌁ Engine online in the background (pid {pid}). Log: {paths.engine_log()}")
+    elif pid:
+        print(f"⌁ Engine already online (pid {pid}).")
+    else:
+        sys.exit(f"The engine did not start. See {paths.engine_log()}")
+
+
+def cmd_stop(a) -> None:
+    print("⌁ Engine offline." if engine.stop() else "The engine was not running.")
 
 
 def cmd_tui(a) -> None:
     from .tui.app import run
+    if not getattr(a, "no_engine", False):
+        engine.start()
     run(fx=a.fx == "on")
 
 

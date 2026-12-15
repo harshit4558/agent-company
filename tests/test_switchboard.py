@@ -162,3 +162,13 @@ async def test_caches_are_never_committed(conn, crew, project, repo):
     await Switchboard(conn, crew, FakeRunner(script)).run_until_idle()
     files = subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True).stdout
     assert "__pycache__" not in files and ".pytest_cache" not in files
+
+
+async def test_recovers_runs_left_by_a_dead_engine(conn, crew, project):
+    t = board.add_ticket(conn, project, "Fix add", "engineer")
+    board.update(conn, t.id, state="running")
+    conn.execute("INSERT INTO runs (ticket_id, agent_id, started_at) VALUES (?,?,?)", (t.id, "nova", time.time()))
+    sb = Switchboard(conn, crew, FakeRunner(lambda *a: report.blank()))
+    t = board.get_ticket(conn, t.id)
+    assert t.state == "ready" and "interrupted" in t.feedback
+    assert conn.execute("SELECT status FROM runs").fetchone()[0] == "stopped"
