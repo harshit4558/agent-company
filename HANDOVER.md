@@ -8,7 +8,8 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
   terminal only; runs on the user's **Pro** login; one agent at a time by default.
 - Step 0: **done** (SDK works on Pro; lean prompts 3–5x smaller; usage read from `RateLimitEvent.raw["unifiedWindows"]`).
 - Step 1 (engine): **done** 2026-12-16 (see docs/step1-results.md).
-- Step 2 (TUI: the Grid, Board, live run view, cyberpunk theme): **next**.
+- Step 2 (TUI): **done** 2026-12-16: Grid, Board, ident files, decrypt effect, freeze key; 21 tests pass.
+- Step 3 (the whole cast: Rook planning via `hq ask`, Bastion test-first flow, Wraith security review routing, approvals screen + approve/reject commands, Crew screen): **next**.
 
 ## Step 1 checklist (done = Nova takes a real ticket to a tested, merged change, no TUI)
 - [x] package skeleton `vanguard/`, `hq` CLI entry point
@@ -24,7 +25,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - [x] end-to-end check on a sandbox repo
 
 ## Next action
-Start Step 2: add `textual` dependency; build `vanguard/tui/` with the Grid (crew list + live run stream + board counts + Pro gauge + event ticker), the Board screen, and the ident file screen, in the cyberpunk theme (design §7). The TUI only reads SQLite + run logs (`runs/*.jsonl`); the engine stays a separate process. Add snapshot tests with fake data.
+Start Step 3 (design §9): `hq ask "..."` → Rook (director) run that returns tickets as structured output → board. Approvals: `hq approve/reject <id>` + TUI screen (a). Route security-relevant diffs to Wraith in addition to Prism. Then Crew screen (r).
 
 ## Notes / gotchas
 - Code: `vanguard/` (board, db, roster.toml, brief, guard, runner, gauge, switchboard, worktree, cli). Tests: `uv run pytest -q` (18 pass, fake runner, no tokens).

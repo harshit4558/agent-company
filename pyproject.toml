@@ -5,6 +5,7 @@ description = "An AI company of Claude agents that lives in your terminal"
 requires-python = ">=3.12"
 dependencies = [
     "claude-agent-sdk>=0.2.194",
+    "textual>=8.2.8",
 ]
 
 [project.scripts]

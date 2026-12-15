@@ -149,7 +149,8 @@ def cmd_resume(a) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="hq", description="Vanguard: an AI company in your terminal")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    p.add_argument("--fx", choices=("on", "low"), default="on", help="glitch effects in the TUI")
+    sub = p.add_subparsers(dest="cmd")
 
     sub.add_parser("init", help="create the company's home folder").set_defaults(fn=cmd_init)
 
@@ -184,6 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
     ts.add_argument("id", type=int)
     ts.set_defaults(fn=cmd_ticket_show)
 
+    sub.add_parser("tui", help="open the terminal UI (same as plain `hq`)").set_defaults(fn=cmd_tui)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("roster", help="meet the crew").set_defaults(fn=cmd_roster)
     sub.add_parser("approvals").set_defaults(fn=cmd_approvals)
@@ -197,9 +199,14 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def cmd_tui(a) -> None:
+    from .tui.app import run
+    run(fx=a.fx == "on")
+
+
 def main(argv: list[str] | None = None) -> None:
     a = build_parser().parse_args(argv)
-    a.fn(a)
+    (getattr(a, "fn", None) or cmd_tui)(a)
 
 
 if __name__ == "__main__":

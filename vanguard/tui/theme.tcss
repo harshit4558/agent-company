@@ -1,0 +1,77 @@
+/* Vanguard cyberpunk theme: neon magenta + electric cyan on deep violet-black. */
+
+Screen {
+    background: #0B0420;
+    color: #E8E0FF;
+}
+
+#topbar {
+    height: 2;
+    background: #160833;
+    color: #00F0FF;
+    padding: 0 1;
+}
+
+.pane {
+    border: heavy #3A1F5D;
+    border-title-color: #FF2E97;
+    border-title-style: bold;
+    background: #0B0420;
+    padding: 0 1;
+}
+
+.pane:focus-within {
+    border: heavy #FF2E97;
+}
+
+#crew { width: 34; }
+#live { width: 1fr; }
+#side { width: 30; }
+#board-counts { height: 1fr; }
+#today { height: 9; }
+
+#ticker {
+    height: 3;
+    border: heavy #3A1F5D;
+    border-title-color: #FF2E97;
+    color: #9D8FC4;
+    padding: 0 1;
+}
+
+DataTable {
+    background: #0B0420;
+    scrollbar-size-vertical: 1;
+}
+DataTable > .datatable--header { background: #160833; color: #00F0FF; text-style: bold; }
+DataTable > .datatable--cursor { background: #FF2E97 30%; color: #FFFFFF; }
+
+RichLog { background: #0B0420; scrollbar-size-vertical: 1; }
+
+Sparkline { height: 1; margin: 0 0; }
+Sparkline > .sparkline--max-color { color: #FF2E97; }
+Sparkline > .sparkline--min-color { color: #00F0FF; }
+
+Footer { background: #160833; }
+Footer > .footer--key { background: #FF2E97; color: #0B0420; }
+
+/* ---------- ident file ---------- */
+
+IdentScreen { align: center middle; background: #0B0420 85%; }
+
+#ident {
+    width: 96;
+    max-width: 100%;
+    height: auto;
+    max-height: 100%;
+    border: heavy #FF2E97;
+    border-title-color: #00F0FF;
+    border-title-style: bold;
+    background: #0E052A;
+    padding: 1 2;
+}
+
+#ident-body { height: auto; }
+
+/* ---------- board ---------- */
+
+#board-table { height: 1fr; }

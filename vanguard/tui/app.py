@@ -1,0 +1,444 @@
+"""Vanguard TUI: the Grid (home), the Board, and agent ident files. Cyberpunk theme.
+
+Reads only. The engine (`hq engine`) does the work in its own process; this app polls SQLite and tails run logs."""
+
+from __future__ import annotations
+
+import datetime as dt
+import random
+import time
+from pathlib import Path
+
+from rich.text import Text
+from textual import on
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical
+from textual.screen import ModalScreen, Screen
+from textual.widgets import DataTable, Footer, RichLog, Sparkline, Static
+
+from .. import board, db, paths, roster
+from . import data
+
+MAGENTA, CYAN, LIME, VIOLET, DIM, AMBER, RED = "#FF2E97", "#00F0FF", "#C6FF00", "#3A1F5D", "#9D8FC4", "#FFB000", "#FF3B5C"
+STATUS_COLOR = {"working": LIME, "reviewing": CYAN, "waiting": AMBER, "idle": DIM, "failed": RED, "frozen": CYAN}
+STATE_COLOR = {"ready": CYAN, "running": LIME, "review": MAGENTA, "needs_approval": AMBER, "blocked": RED,
+               "done": DIM, "failed": RED, "cancelled": DIM, "backlog": DIM}
+GLITCH = "▓▒░#@%&$*<>/\\|"
+FX = {"on": True}  # `hq --fx low` turns effects off
+
+
+def bar(fraction: float | None, width: int = 20) -> Text:
+    f = max(0.0, min(1.0, fraction or 0.0))
+    n = round(f * width)
+    color = LIME if f < 0.6 else AMBER if f < 0.8 else RED
+    t = Text("◢", style=VIOLET)
+    t.append("█" * n, style=color)
+    t.append("░" * (width - n), style=VIOLET)
+    t.append("◤", style=VIOLET)
+    return t
+
+
+def scramble(text: str, revealed: int) -> str:
+    """The first `revealed` characters are real; the rest are glitch noise (spaces stay spaces)."""
+    return text[:revealed] + "".join(c if c in " \n│┃━─" else random.choice(GLITCH) for c in text[revealed:])
+
+
+# ---------------------------------------------------------------- the Grid
+
+class TopBar(Static):
+    def refresh_from(self, conn, project_name: str) -> None:
+        r = data.usage(conn)
+        t = Text()
+        t.append(" ▓▒░ V A N G U A R D ░▒▓ ", style=f"bold {MAGENTA}")
+        t.append("  //grid  ", style=DIM)
+        t.append(f"node: {project_name}", style=CYAN)
+        t.append(f"    ⌁ {dt.datetime.now():%H:%M:%S}\n", style=DIM)
+        t.append(" PRO WINDOW ", style=f"bold {CYAN}")
+        if r and r.five_hour is not None:
+            t.append_text(bar(r.five_hour))
+            t.append(f" {r.five_hour:.0%}", style="bold")
+            if r.five_hour_resets:
+                t.append(f"  reset {dt.datetime.fromtimestamp(r.five_hour_resets):%H:%M}", style=DIM)
+        else:
+            t.append("◢ no reading yet ◤", style=DIM)
+        if paths.paused_flag().exists():
+            t.append("   ⏸ FROZEN", style=f"bold {CYAN}")
+        n = data.pending_approvals(conn)
+        if n:
+            t.append(f"   ⚠ APPROVALS {n}", style=f"bold {AMBER}")
+        self.update(t)
+
+
+class GridScreen(Screen):
+    BINDINGS = [
+        Binding("enter", "ident", "ident file"),
+        Binding("b", "app.switch_mode('board')", "board"),
+        Binding("p", "app.toggle_freeze", "freeze"),
+        Binding("q", "app.quit", "quit"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        with Horizontal():
+            crew = DataTable(id="crew", classes="pane", cursor_type="row", show_header=False)
+            crew.border_title = "//CREW"
+            yield crew
+            live = RichLog(id="live", classes="pane", wrap=True, markup=False, max_lines=2000, min_width=20)
+            live.border_title = "//LIVE"
+            yield live
+            with Vertical(id="side"):
+                counts = Static(id="board-counts", classes="pane")
+                counts.border_title = "//BOARD"
+                yield counts
+                with Vertical(id="today", classes="pane") as today:
+                    today.border_title = "//TODAY"
+                    yield Static(id="today-text")
+                    yield Sparkline([0] * 12, id="today-spark")
+        ticker = Static(id="ticker")
+        ticker.border_title = "//FEED"
+        yield ticker
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.focused_agent: str | None = None
+        self.log_path: Path | None = None
+        self.log_offset = 0
+        self.crew_ids: list[str] = []
+        table = self.query_one("#crew", DataTable)
+        table.add_columns("s", "name", "doing")
+        self.refresh_all()
+        self.set_interval(0.5, self.refresh_all)
+        self.query_one("#crew").focus()
+
+    def refresh_all(self) -> None:
+        conn = self.app.conn
+        projects = board.list_projects(conn)
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in projects) or "no project yet")
+        self._refresh_crew(conn)
+        self._refresh_side(conn)
+        self._refresh_ticker(conn)
+        self._refresh_live(conn)
+
+    def _refresh_crew(self, conn) -> None:
+        table = self.query_one("#crew", DataTable)
+        rows = data.crew(conn, self.app.crew)
+        ids = [r.agent.id for r in rows]
+        cursor = table.cursor_row
+        selected = self.crew_ids[cursor] if self.crew_ids and 0 <= cursor < len(self.crew_ids) else None
+        table.clear()
+        for r in rows:
+            c = STATUS_COLOR[r.status]
+            table.add_row(Text(data.GLYPH[r.status], style=c),
+                          Text(f"{r.agent.emblem} {r.agent.name}", style=f"bold {c}" if r.status != "idle" else ""),
+                          Text(r.doing[:16], style=c if r.status != "idle" else DIM), key=r.agent.id)
+        self.crew_ids = ids
+        if selected in ids:
+            table.move_cursor(row=ids.index(selected), animate=False)
+
+    def _refresh_side(self, conn) -> None:
+        counts = data.board_counts(conn)
+        t = Text()
+        for state in ("ready", "running", "review", "needs_approval", "blocked", "done"):
+            label = {"running": "live", "needs_approval": "needs you"}.get(state, state)
+            t.append(f"{label:<11}", style=STATE_COLOR[state])
+            t.append(f"{counts[state]:>4}\n", style="bold")
+        self.query_one("#board-counts", Static).update(t)
+        n_runs, n_done, hours = data.runs_today(conn)
+        self.query_one("#today-text", Static).update(
+            Text.assemble(("runs ", DIM), (f"{n_runs}", "bold"), ("   jobs done ", DIM), (f"{n_done}", "bold")))
+        self.query_one("#today-spark", Sparkline).data = hours
+
+    def _refresh_ticker(self, conn) -> None:
+        evs = data.events(conn, limit=3)
+        t = Text()
+        for e in evs:
+            t.append(" ⌁ ", style=MAGENTA)
+            t.append(f"{dt.datetime.fromtimestamp(e['ts']):%H:%M} ", style=DIM)
+            t.append(f"{e['actor']} ", style=CYAN)
+            t.append(e["text"].splitlines()[0][:70])
+        self.query_one("#ticker", Static).update(t)
+
+    def _refresh_live(self, conn) -> None:
+        live = self.query_one("#live", RichLog)
+        path = data.current_log(conn, self.focused_agent)
+        if path != self.log_path:
+            self.log_path, self.log_offset = path, 0
+            live.clear()
+            row = conn.execute("SELECT r.agent_id, r.ticket_id, t.title FROM runs r JOIN tickets t ON t.id=r.ticket_id "
+                               "WHERE r.log_path=?", (str(path),)).fetchone() if path else None
+            if row:
+                a = self.app.crew.agents.get(row["agent_id"])
+                live.border_title = f"//LIVE ▸ {a.name.upper() if a else row['agent_id']} · job #{row['ticket_id']}"
+            else:
+                live.border_title = "//LIVE"
+                live.write(Text("no runs yet. add a ticket and start the engine.", style=DIM))
+        if not path:
+            return
+        lines, self.log_offset = data.read_log(path, self.log_offset)
+        for e in lines:
+            live.write(render_event(e))
+
+    def action_ident(self) -> None:
+        table = self.query_one("#crew", DataTable)
+        if self.crew_ids:
+            self.app.push_screen(IdentScreen(self.crew_ids[table.cursor_row]))
+
+    @on(DataTable.RowHighlighted, "#crew")
+    def _focus_agent(self, ev: DataTable.RowHighlighted) -> None:
+        if ev.row_key and ev.row_key.value != self.focused_agent:
+            self.focused_agent = ev.row_key.value
+            self.log_path = None  # forces the live pane to switch
+
+    @on(DataTable.RowSelected, "#crew")
+    def _open(self, ev: DataTable.RowSelected) -> None:
+        self.app.push_screen(IdentScreen(ev.row_key.value))
+
+
+def render_event(e: dict) -> Text:
+    k = e.get("kind")
+    t = Text()
+    if k == "start":
+        t.append(f"⌁ LINK ESTABLISHED · {e.get('agent')} on {e.get('model')}", style=f"bold {MAGENTA}")
+    elif k == "tool":
+        t.append("⟩ ", style=MAGENTA)
+        t.append(f"{e.get('tool', '').lower():<6} ", style=CYAN)
+        t.append(_tool_arg(e.get("input", "")))
+    elif k == "tool_result":
+        out = (e.get("output") or "").strip().splitlines()
+        t.append("  " + (out[-1][:100] if out else ""), style=RED if e.get("error") else DIM)
+    elif k == "text":
+        t.append("» ", style=LIME)
+        t.append((e.get("text") or "")[:400])
+    elif k == "guard" and not e.get("allow"):
+        t.append(f"⛔ blocked {e.get('tool')}: {e.get('reason', '')[:100]}", style=AMBER)
+    elif k == "end":
+        rep = e.get("report") or {}
+        if rep:
+            ok = rep.get("outcome") == "done"
+            t.append(("✓ " if ok else "✗ ") + f"{rep.get('outcome')} ", style=f"bold {LIME if ok else RED}")
+            if rep.get("verdict") not in (None, "N/A"):
+                t.append(f"[{rep['verdict']}] ", style=f"bold {CYAN}")
+            t.append(rep.get("summary", "")[:300])
+        else:
+            t.append(f"✗ run ended: {e.get('error')}", style=RED)
+        t.append("\n⌁ LINK CLOSED", style=DIM)
+    return t
+
+
+def _tool_arg(raw: str) -> str:
+    import json
+    try:
+        d = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return str(raw)[:100]
+    v = d.get("command") or d.get("file_path") or d.get("pattern") or d.get("path") or ""
+    if isinstance(v, str) and "/worktrees/" in v:
+        v = v.split("/worktrees/", 1)[1].split("/", 1)[-1]
+    return str(v)[:100]
+
+
+# ---------------------------------------------------------------- the Board
+
+class BoardScreen(Screen):
+    BINDINGS = [
+        Binding("g", "app.switch_mode('grid')", "grid"),
+        Binding("a", "toggle_all", "show done"),
+        Binding("p", "app.toggle_freeze", "freeze"),
+        Binding("q", "app.quit", "quit"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield TopBar(id="topbar")
+        table = DataTable(id="board-table", classes="pane", cursor_type="row", zebra_stripes=False)
+        table.border_title = "//BOARD"
+        yield table
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.show_all = False
+        t = self.query_one(DataTable)
+        t.add_columns("#", "state", "kind", "agent", "title", "tries")
+        self.refresh_all()
+        self.set_interval(1.0, self.refresh_all)
+        t.focus()
+
+    def action_toggle_all(self) -> None:
+        self.show_all = not self.show_all
+        self.refresh_all()
+
+    def refresh_all(self) -> None:
+        conn = self.app.conn
+        self.query_one(TopBar).refresh_from(conn, ", ".join(p.name for p in board.list_projects(conn)) or "-")
+        table = self.query_one(DataTable)
+        cursor = table.cursor_row
+        table.clear()
+        order = {s: i for i, s in enumerate(("needs_approval", "blocked", "running", "review", "ready", "backlog",
+                                              "done", "failed", "cancelled"))}
+        tickets = sorted(board.list_tickets(conn), key=lambda t: (order[t.state], -t.priority, t.id))
+        for tk in tickets:
+            if not self.show_all and tk.state in ("done", "cancelled"):
+                continue
+            a = self.app.crew.agents.get(tk.assignee or "")
+            label = {"running": "live", "needs_approval": "needs you"}.get(tk.state, tk.state)
+            table.add_row(Text(f"{tk.id}", style=DIM), Text(label, style=STATE_COLOR[tk.state]),
+                          Text(tk.kind, style=DIM), Text(f"{a.emblem} {a.name}" if a else tk.role, style=CYAN),
+                          tk.title[:70], Text(str(tk.attempts) if tk.attempts else "", style=AMBER), key=str(tk.id))
+        if table.row_count:
+            table.move_cursor(row=min(cursor, table.row_count - 1), animate=False)
+
+
+# ---------------------------------------------------------------- ident files
+
+class IdentScreen(ModalScreen):
+    BINDINGS = [Binding("escape", "dismiss", "disconnect"), Binding("q", "dismiss", "disconnect")]
+
+    def __init__(self, agent_id: str):
+        super().__init__()
+        self.agent_id = agent_id
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="ident"):
+            yield Static(id="ident-body")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        a = self.app.crew.agents[self.agent_id]
+        box = self.query_one("#ident")
+        box.border_title = f"▓▒░ IDENT // {ident_code(a.id)} ░▒▓"
+        self.final = self.render_file()
+        self.plain = self.final.plain
+        self.revealed = 0
+        if FX["on"]:
+            self.query_one("#ident-body", Static).update(Text("⌁ LINK ESTABLISHED ⌁ DECRYPTING IDENT…",
+                                                              style=f"bold {MAGENTA}"))
+            self.timer = self.set_interval(1 / 30, self._decrypt)
+        else:
+            self.query_one("#ident-body", Static).update(self.final)
+
+    def _decrypt(self) -> None:
+        self.revealed += max(12, len(self.plain) // 40)
+        body = self.query_one("#ident-body", Static)
+        if self.revealed >= len(self.plain):
+            self.timer.stop()
+            body.update(self.final)
+        else:
+            body.update(Text(scramble(self.plain, self.revealed), style=CYAN))
+
+    def render_file(self) -> Text:
+        app = self.app
+        a = app.crew.agents[self.agent_id]
+        st = data.agent_stats(app.conn, app.crew, a.id)
+        crewrow = next((r for r in data.crew(app.conn, app.crew) if r.agent.id == a.id), None)
+        status = crewrow.status if crewrow else "idle"
+        tier = 3 if a.readonly else 6 if a.model == "haiku" else 7
+        t = Text()
+        t.append(f"ACCESS TIER ", style=DIM)
+        t.append("▰" * tier + "▱" * (10 - tier), style=MAGENTA)
+        t.append(f" {tier}\n\n", style="bold")
+        t.append(f"   {a.emblem}   ", style=f"bold {MAGENTA}")
+        t.append(" ".join(a.name.upper()), style=f"bold {CYAN}")
+        t.append(f"        {data.GLYPH[status]} {data.STATUS_WORD[status].upper()}\n",
+                 style=f"bold {STATUS_COLOR[status]}")
+        t.append(f"       handle  ", style=DIM)
+        t.append(f"{a.handle}\n")
+        t.append(f"       crew    ", style=DIM)
+        t.append(f"{a.title} · role {a.role}" + (f" · escalates to {app.crew.get(a.escalate).name}" if a.escalate else "") + "\n")
+        t.append(f"       core    ", style=DIM)
+        t.append(f"{a.model} · {len(a.tools)} tools · {a.max_turns} turns max" + (" · read-only" if a.readonly else "") + "\n")
+        if st.current:
+            t.append(f"       job     ", style=DIM)
+            t.append(f"#{st.current['ticket']} {st.current['title']}\n", style=LIME)
+        t.append(f"\n   » {a.line} «\n", style=f"italic {AMBER}")
+
+        t.append("\n━━ //STATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n", style=VIOLET)
+        rate = st.succeeded / st.jobs if st.jobs else 0
+        rows = [("jobs run", f"{st.jobs}"), ("success", f"{rate:.0%}" if st.jobs else "-"),
+                ("first-try", f"{st.first_try}/{st.first_try_of}" if st.first_try_of else "-"),
+                ("avg job", f"{st.avg_turns:.0f} turns" if st.jobs else "-"),
+                ("usage share", f"{st.share:.0%} of crew ({st.tokens:,} tokens)")]
+        for k, v in rows:
+            t.append(f"   {k:<13}", style=DIM)
+            t.append(f"{v}\n")
+        t.append(f"   {'last 10':<13}", style=DIM)
+        for good in st.last10:
+            t.append("✓ " if good else "✗ ", style=LIME if good else RED)
+        t.append("-\n" if not st.last10 else "\n")
+        t.append(f"   {'signal (14d)':<13}", style=DIM)
+        t.append(spark(st.activity14) + "\n", style=CYAN)
+
+        t.append("\n━━ //SKILL TREE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n", style=VIOLET)
+        if st.skills:
+            for name, lv in st.skills:
+                t.append(f"   {name:<18}", style=DIM)
+                t.append("▰" * lv + "▱" * (10 - lv), style=MAGENTA)
+                t.append(f"  LV {lv}\n", style="bold")
+        else:
+            t.append("   no skills logged yet: levels grow with finished jobs\n", style=DIM)
+
+        t.append("\n━━ //ACHIEVEMENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n   ", style=VIOLET)
+        for name, got in st.achievements:
+            t.append(f"◆ {name}   " if got else f"◇ {scramble(name, 0)}   ", style=f"bold {LIME}" if got else VIOLET)
+        t.append("\n")
+
+        if st.linked:
+            t.append("\n━━ //LINKED WITH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n", style=VIOLET)
+            for other, n in st.linked:
+                o = app.crew.agents.get(other)
+                t.append(f"   {o.emblem if o else '?'} {o.name if o else other:<10}", style=CYAN)
+                t.append(f"{n} shared job(s)\n", style=DIM)
+
+        mem = data.lessons(a.id)
+        t.append("\n━━ //MEMORY SHARDS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n", style=VIOLET)
+        for m in mem or ["none yet: Codex files lessons here as the agent works"]:
+            t.append(f"   ⟩ {m}\n", style="" if mem else DIM)
+
+        t.append("\n━━ //JOB LOG ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n", style=VIOLET)
+        for r in st.recent or []:
+            t.append("   ✓ " if r["ok"] else "   ✗ ", style=LIME if r["ok"] else RED)
+            t.append(f"#{r['ticket']:<4}{r['title'][:44]:<46}", style="")
+            t.append(f"{r['state']:<10}{r['turns']} turns\n", style=DIM)
+        if not st.recent:
+            t.append("   no jobs yet\n", style=DIM)
+        return t
+
+
+def spark(values: list[int]) -> str:
+    blocks = "▁▂▃▄▅▆▇█"
+    top = max(values) if values and max(values) else 1
+    return "".join(blocks[min(7, round(v / top * 7))] for v in values)
+
+
+def ident_code(agent_id: str) -> str:
+    s = agent_id.upper().ljust(4, "X")
+    return f"0x{s[:2].replace('O', '0')}-{s[2:5].replace('O', '0')}"
+
+
+# ---------------------------------------------------------------- app
+
+class VanguardApp(App):
+    TITLE = "Vanguard"
+    CSS_PATH = "theme.tcss"
+    MODES = {"grid": GridScreen, "board": BoardScreen}
+    DEFAULT_MODE = "grid"
+    BINDINGS = [Binding("ctrl+c", "quit", "quit", show=False)]
+
+    def __init__(self, conn=None, crew=None):
+        super().__init__()
+        self.conn = conn or db.connect()
+        self.crew = crew or roster.load()
+
+    def action_toggle_freeze(self) -> None:
+        f = paths.paused_flag()
+        if f.exists():
+            f.unlink()
+            self.notify("Resumed. Switchboard will start new runs.", title="⌁ UNFROZEN")
+        else:
+            paths.ensure()
+            f.touch()
+            self.notify("No new runs will start. Running ones finish.", title="⏸ FROZEN")
+
+
+def run(fx: bool = True) -> None:
+    FX["on"] = fx
+    VanguardApp().run()
