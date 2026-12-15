@@ -1,7 +1,7 @@
-# Helicarrier: design for approval
+# Vanguard: design for approval
 
 *An AI company of Claude agents that lives entirely in your terminal.*
-Working name: **Helicarrier** (the S.H.I.E.L.D. command ship, a mission-control base). Easy to change.
+Working name: **Vanguard** (an original name for the command base; the command you type is `hq`). Easy to change.
 Status: **draft for your approval**, 2026-12-16. Based on the research in `reports/`.
 
 ---
@@ -10,7 +10,8 @@ Status: **draft for your approval**, 2026-12-16. Based on the research in `repor
 
 - You run one command, `hq`, and get a **mission-control screen in the terminal**. There's no web page.
 - On it you see your **company**: a cast of Marvel characters, each with a job (boss, engineers,
-  reviewer, QA, researcher, librarian...), each with a live status light.
+  reviewer, QA, researcher, librarian...), each with a live status light, **their own personality**, and a
+  **sci-fi personnel dossier** you can open to see their record, stats and current mission.
 - You tell **Nick Fury** what you want. He turns it into **tickets** on a board.
 - A small piece of **plain code called J.A.R.V.I.S.** (a nod to your old project) hands each ticket to the right
   agent, one at a time on Pro.
@@ -72,6 +73,37 @@ People with a 🤖 are AI agents. People with a ⚙️ are plain Python code: fr
 config file and can be changed per role.
 
 That's 17 roles. Adding one means adding one file (`roles/<name>.md`) and one line in the config.
+
+### Personalities
+
+Every agent has a voice, a few habits and an emblem. The personality shows up in **chat and status lines**.
+Their **work reports stay plain and factual**, so the character never gets in the way of the results. It costs
+almost nothing: 3–4 lines in each role file, which are cached.
+
+All lines below are written for this project, not quoted from the films.
+
+| | Agent | Codename | Personality | Sounds like |
+|---|---|---|---|---|
+| ◉ | **Nick Fury** | DIRECTOR | Terse, sceptical, trusts evidence over enthusiasm. Hates vague plans | *"Show me the evidence, not the excitement."* |
+| ▣ | **Maria Hill** | OPS | Crisp, dry and organised. Ranks everything by urgency | *"Board's clean. Three things need you. One is urgent."* |
+| ◇ | **FRIDAY** | FRONT DESK | Quick, warm, never wastes a word | *"Got it. That's real work, so I'm passing it to Fury."* |
+| ◎ | **Tony Stark** | ARCHITECT | Confident and witty, loves an elegant design, tends to over-build (Vision keeps him honest) | *"Version one is a sketch. Version two is the design."* |
+| ▲ | **Shuri** | ENGINEER | Fast, playful, allergic to outdated code | *"It works. Now let's make it not ancient."* |
+| ✳ | **Peter Parker** | JUNIOR ENG | Eager and chatty, double-checks everything, asks good questions | *"Small fix, done! Running the tests twice, just in case."* |
+| ⬡ | **Bruce Banner** | RESEARCH ENG | Calm and careful, data first, distrusts early conclusions | *"Let's measure it before anyone gets excited."* |
+| ⚙ | **Rocket** | DEVOPS | Gruff and scrappy, can fix anything with a shell, hates bloated setups | *"Gimme a terminal and ten minutes."* |
+| ✶ | **Doctor Strange** | DEBUGGER | Methodical. Lists every possible cause, then rules them out one by one | *"I checked eleven causes. It's this one. Here's the proof."* |
+| ◆ | **Vision** | REVIEWER | Precise, polite and impossible to sweet-talk | *"The tests pass. The logic, however, does not."* |
+| ★ | **Captain America** | QA | Principled and steady. Never lets a failing test slide | *"If it isn't tested, it isn't done."* |
+| ➶ | **Hawkeye** | SECURITY | Dry, observant, few words | *"Found one. Line 42. You'll want to see this."* |
+| ⧖ | **Black Widow** | INTEL | Sharp and concise, cites everything, notices what others skip | *"Three sources agree. One doesn't. Here's why that matters."* |
+| ▤ | **Wong** | LIBRARIAN | Stern guardian of the library. No source, no entry | *"Nothing goes in the library without a source."* |
+| ✎ | **Pepper Potts** | COMMS | Clear and warm. Turns tech into two plain sentences | *"Here's what this means for you, in two lines."* |
+| ≡ | **J.A.R.V.I.S.** ⚙️ | DISPATCH | Polite, formal system voice (fixed templates, no AI) | *"Ticket #13 assigned to Shuri. Captain America's test is ready."* |
+| ◈ | **Heimdall** ⚙️ | WATCHDOG | Sees everything, speaks rarely | *"Banner has repeated the same step 5 times. I've stopped him."* |
+| ◔ | **Karen** ⚙️ | METER | Gentle, helpful warnings | *"You're at 62% of the window. Saving the rest for reviews."* |
+
+The emblems are simple original symbols, not drawings of the characters.
 
 ---
 
@@ -200,7 +232,7 @@ on headers, live gauges and sparklines, and a status light by every agent:
 
 ### Bridge (home screen)
 ```
-╔═ H E L I C A R R I E R ════════════════ ◆ project: hautesync-fitting ═════ 14:32 ═╗
+╔═ V A N G U A R D ══════════════════════ ◆ project: hautesync-fitting ═════ 14:32 ═╗
 ║ PRO WINDOW ▕██████████▒▒▒▒▒▒▒▒▒▏ 52%  resets 16:00   AGENTS ▕1/1▏   ⚠ APPROVALS 2 ║
 ╟───────────────────────┬───────────────────────────────────────┬──────────────────╢
 ║ ◆ CREW                │ ◆ SHURI · #13 build login page        │ ◆ BOARD          ║
@@ -228,6 +260,57 @@ on headers, live gauges and sparklines, and a status light by every agent:
 | **Ledger** | `l` | Usage by agent, model, ticket and day, with sparklines, the Pro window history and the most expensive tickets |
 | **Library** | `m` | Browse and search Wong's memory. You can edit or delete any note |
 | **Logs** | `g` | One merged, colour-coded timeline of everything every agent and J.A.R.V.I.S. did |
+
+### Personnel dossiers
+
+Select any agent (on the Bridge or the Crew screen) and press Enter. Their **classified personnel file** opens
+with a short boot animation: the screen types out `ACCESSING VANGUARD PERSONNEL FILE… CLEARANCE VERIFIED`, and
+then the file fills in, block by block.
+
+```
+╔═◆ VANGUARD PERSONNEL FILE ════════════════════════════════════ CLEARANCE ▰▰▰▰▰▰▰▱▱▱ 7 ═╗
+║                                                                                     ║
+║      ▲         SHURI                                         STATUS  ● ON MISSION    ║
+║     ▲ ▲        Codename: ENGINEER                            Mission #13             ║
+║    ▲▲▲▲▲       Division: Engineering · reports to Fury       "build login page"      ║
+║                Model: Sonnet · Joined: 2026-12-20            turn 14/40 ▕███████▒▒▏  ║
+║                                                                                     ║
+║  "It works. Now let's make it not ancient."                                         ║
+╟─◆ SERVICE RECORD ──────────────────────────┬─◆ SPECIALTIES ──────────────────────────╢
+║  Missions        42                        │  ▸ Python back-end      ████████▒▒       ║
+║  Success rate    90%  ▕█████████▒▏         │  ▸ Tests & refactors    ███████▒▒▒       ║
+║  First-try pass  71%                       │  ▸ APIs                 ██████▒▒▒▒       ║
+║  Avg mission     18 turns · 6 min          │  (learned from her finished tickets)     ║
+║  Usage share     31% of company            │                                          ║
+║  Last 10         ✓ ✓ ✓ ✗ ✓ ✓ ✓ ✓ ✓ ✓        │                                          ║
+║  Activity (14d)  ▁▂▅▃▇▆▂▁▃▅▇█▅▃             │                                          ║
+╟─◆ COMMENDATIONS ───────────────────────────┼─◆ WORKS BEST WITH ──────────────────────╢
+║  ★ First Merge     ★ Ten Clean Reviews     │  ◆ Vision     38 reviews, 92% accepted   ║
+║  ★ Bug Squasher    ☆ Zero-Defect Week      │  ★ Cap        test-first on 30 tickets   ║
+╟─◆ LESSONS LEARNED (from Wong's library) ───┴──────────────────────────────────────────╢
+║  ▸ Run `make lint` before reporting. Vision rejected 3 tickets for it.               ║
+║  ▸ This repo's tests need the `fitcore` environment.                                 ║
+╟─◆ RECENT MISSIONS ────────────────────────────────────────────────────────────────────╢
+║  ✓ #11 add size chart parser     merged    12 turns   reviewed by Vision             ║
+║  ✗ #09 drape cache               returned  reason: test timeout → Doctor Strange     ║
+║  ✓ #07 API token check           merged    21 turns   reviewed by Vision + Hawkeye   ║
+╚═ Enter open mission  m message Shuri  h history  e edit role file  Esc close ═════════╝
+```
+
+**Everything on the file is real data** from the database. Nothing is made up for show:
+- **Service record:** missions run, success rate, first-try pass rate, average run length, share of usage,
+  last 10 results, a 14-day activity sparkline.
+- **Specialties:** worked out from the kind of tickets they've finished, so they grow as the agent works.
+- **Commendations:** badges earned automatically, like *First Merge*, *Ten Clean Reviews*, *Bug Squasher* (fixed
+  a ticket that failed for someone else) or *Zero-Defect Week*. Locked ones show as ☆.
+- **Works best with:** which agents they hand off to most, and how that usually goes.
+- **Lessons learned:** that agent's notes from Wong's library, so you can see what they've learned.
+- **Live mission panel:** while they're working, the top right shows the ticket and a live turn meter.
+- **Clearance level:** what the agent is allowed to do. Read-only roles (Vision, Black Widow) are lower,
+  engineers higher, and nobody has the level to push without you.
+
+The three code characters (J.A.R.V.I.S., Heimdall, Karen) get **system files** instead: uptime, tickets dispatched,
+loops stopped, pauses triggered, and usage saved.
 
 ### Keys (borrowed from k9s and lazygit)
 `?` help · `:` jump anywhere · `/` filter · `Ctrl+P` command palette ("run Vision on #14", "pause Banner") ·
@@ -284,7 +367,7 @@ Each step ends with a check that must pass before the next one starts.
 | **0. Proof** (½ day) | Confirm the Agent SDK runs on your Pro login. Measure the real starting size of a fresh run. Find how to read the 5-hour usage. Run one agent with a turn limit | One agent finishes a tiny ticket; numbers written down |
 | **1. Engine** | Database, ticket board, J.A.R.V.I.S., brief builder, report format, worktrees, `hq ask` / `hq status` | Shuri takes a real ticket to a merged, tested change with no TUI |
 | **2. Bridge** | The Textual app: Bridge, Board, live run view, the mission-control theme | You can watch step 1 happen live |
-| **3. The whole cast** | All 17 role files, the review flow (Cap → Shuri → Vision → Hawkeye), merge queue, approvals screen | "Add a feature" goes from request to merged with reviews, without you touching code |
+| **3. The whole cast** | All 17 role files with personalities, the review flow (Cap → Shuri → Vision → Hawkeye), merge queue, approvals screen, Crew screen and **personnel dossiers** | "Add a feature" goes from request to merged with reviews, without you touching code; every agent's dossier shows real stats |
 | **4. Memory + chat** | Wong, the library screen, channels and DMs, notes, the loop breaker | A fact learned in one ticket is used correctly in a later one |
 | **5. Usage + watchdog** | Karen's meter and auto-pause, Heimdall, Ledger screen, notifications | A forced loop gets stopped; the company pauses at 80% and resumes on its own |
 | **6. Polish** | Animations, help screens, `hq` installer, README, snapshot tests for every screen, the 20-task eval | Fresh install on a clean Mac works from the README alone |
@@ -296,9 +379,9 @@ Step 0 is small and tells us early if anything about Pro needs a different plan.
 
 ## 10. Decisions for you
 
-1. **Name:** is **Helicarrier** (command `hq`) OK? Marvel names are fine for a personal project. If you ever make it
+1. **Name:** is **Vanguard** (command `hq`) OK? Marvel names are fine for a personal project. If you ever make it
    public, we'd rename the product, and the characters could stay as a theme.
-2. **The cast:** add, remove or rename anyone? (17 roles above.)
+2. **The cast:** add, remove or rename anyone? Change any personality? (17 roles above.)
 3. **First real project for the company:** `hautesync-fitting` (the fitting room), or something else?
 4. **Approvals:** is the "always asks you" list right? Currently: pushing to GitHub, deleting files or branches,
    installing packages, anything touching secrets, and merging changes to the company's own safety rules.

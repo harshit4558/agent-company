@@ -1,4 +1,4 @@
-# Helicarrier
+# Vanguard
 
 An AI company of Claude agents, with a Marvel cast, that lives entirely in your terminal.
 
