@@ -1,5 +1,7 @@
 # ▓▒░ V A N G U A R D ░▒▓
 
+![Vanguard replaying a real run: Rook plans a bug fix into tickets, Pip fixes it in its own git worktree, Prism reviews and it merges, then an agent ident file and the usage ledger](assets/hero.gif)
+
 **An AI company of Claude agents that lives in your terminal.** You give it work in plain words. A crew of
 18 original characters plans it, builds it, tests it, reviews it and merges it. You watch it happen on a
 neon cyberpunk screen and only step in when they need your OK.
