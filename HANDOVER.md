@@ -14,7 +14,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - Step 4: **done** 2026-12-16: Codex tidies memory (proposals → INDEX/topics/roles, archive; failed tidy backs off 1h), agents get their role lessons in briefs, chat (`hq say`, `hq chat`, Comms screen `c`; Echo answers by default, @name/DM picks an agent, real work → Rook), Library screen `m`, `hq memory [add|tidy]`. Only the user starts chats, so no agent chat loops. 36 tests.
 - Step 5: **done** 2026-12-16: Warden (loop = same tool call 4x in last 8, stall 5 min, run over 30 min, daily cap 150 runs) interrupts runs and logs events; macOS notifications (needs you, stuck, merged, replies, frozen; VANGUARD_NOTIFY=0 to mute); Ledger screen `l`. 41 tests.
 - Step 6: **done** 2026-12-16 except running the eval: help screen, command palette, render tests, `hq eval` (20 tasks, 3 via Rook), README walkthrough. 45 tests.
-- **Remaining:** run `hq eval` on a fresh usage window (it stops itself at 85%), fix whatever it finds, write docs/eval-results.md.
+- Eval: **20/20 passed** (run 1: 17 ticket tasks; run 2: 3 Rook-planned tasks). See docs/eval-results.md. **All build steps done.**
 
 ## Step 1 checklist (done = Nova takes a real ticket to a tested, merged change, no TUI)
 - [x] package skeleton `vanguard/`, `hq` CLI entry point
@@ -30,7 +30,7 @@ Read this first, then `docs/design.md` (the approved design) and `docs/step0-res
 - [x] end-to-end check on a sandbox repo
 
 ## Next action
-After the 5-hour window resets: `cd ~/agent-company && hq eval` (or `hq eval -n 5` first). Read evals/results-*.json, fix failures, record results in docs/eval-results.md. First real runs of Rook (ask-mode tasks) happen here.
+Nothing required. Ideas the user raised: agent faces (hologram pixel portraits from user images in agents/, reacting to status; text-art fallback; mini avatars on Grid/Comms; 'incoming transmission' pop-up for approvals). Image prompts given for Rook, Tally, Echo, Atlas; user may send images.
 
 ## Notes / gotchas
 - Code: `vanguard/` (board, db, roster.toml, brief, guard, runner, gauge, switchboard, worktree, cli). Tests: `uv run pytest -q` (18 pass, fake runner, no tokens).

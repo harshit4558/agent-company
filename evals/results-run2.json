@@ -1,0 +1,72 @@
+{
+  "model_override": null,
+  "results": [
+    {
+      "id": "binary-search",
+      "mode": "ask",
+      "passed": true,
+      "seconds": 72,
+      "runs": 5,
+      "agents": [
+        "rook",
+        "bastion",
+        "prism",
+        "pip",
+        "prism"
+      ],
+      "turns": 23,
+      "tokens_in": 159394,
+      "tokens_out": 6630,
+      "states": [
+        "done",
+        "done",
+        "done",
+        "done",
+        "done"
+      ],
+      "window_after": 0.02
+    },
+    {
+      "id": "stack",
+      "mode": "ask",
+      "passed": true,
+      "seconds": 32,
+      "runs": 3,
+      "agents": [
+        "rook",
+        "pip",
+        "prism"
+      ],
+      "turns": 15,
+      "tokens_in": 96744,
+      "tokens_out": 3303,
+      "states": [
+        "done",
+        "done",
+        "done"
+      ],
+      "window_after": 0.03
+    },
+    {
+      "id": "email",
+      "mode": "ask",
+      "passed": true,
+      "seconds": 46,
+      "runs": 3,
+      "agents": [
+        "rook",
+        "pip",
+        "prism"
+      ],
+      "turns": 18,
+      "tokens_in": 112113,
+      "tokens_out": 4986,
+      "states": [
+        "done",
+        "done",
+        "done"
+      ],
+      "window_after": 0.04
+    }
+  ]
+}
